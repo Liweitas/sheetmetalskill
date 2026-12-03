@@ -10,7 +10,7 @@ Outbound trust: only the live `{VER}_CONFIRM_DRAFT.zip` + matching `{VER}_CONFIR
 
 Hard rule pointer: SKILL.md user hard rule 13.
 
-**Single canonical workspace location (user-confirmed 2026-11-26):** final drawing artifacts live only under `/Users/liweitas001/Desktop/aiqing/work/drawing/客户图纸/YYYYMMDD/<ORDER_ID>/<VER>/`. The live ZIP and `.sha256` are siblings of `<VER>/` under the order directory. `订单待确认/<ORDER_ID>/<VER>/` is for in-progress work only. Do not publish final output from or duplicate it under `WORK_vN`, `run_vN`, Downloads, or another workspace root. `YYYYMMDD` is the order/version date code. On a version bump, keep only the new version as current and move old package materials to that order's `SUPERSEDED/`.
+**Single canonical workspace location (user-confirmed 2026-11-26):** final drawing artifacts live only under `/Users/liweitas001/Desktop/aiqing/work/drawing/客户图纸/YYYYMMDD/<ORDER_ID>/<VER>/`. The live ZIP and `.sha256` are siblings of `<VER>/` under the order directory. `订单待确认/<ORDER_ID>/<VER>/` is for in-progress work only. Do not publish final output from or duplicate it under `WORK_vN`, `run_vN`, Downloads, or another workspace root. `YYYYMMDD` is the order/version date code. Unordered projects use `客户图纸/YYYYMMDD/无订单/<PROJECT_NAME>/<VER>/`, with `kind=project`; the project name is not an invented order number. See [fixed local archive](local-drawing-archive.md). On a version bump, keep only the new version as current and move old package materials to that order's `SUPERSEDED/`.
 
 - Outbound zip **filenames must start with the factory code VER**:
   `{VER}_CONFIRM_DRAFT.zip`, `{VER}_CONFIRM_DRAFT_revN.zip`, `{VER}_OPEN_ME.zip`.
@@ -18,13 +18,15 @@ Hard rule pointer: SKILL.md user hard rule 13.
   `CONFIRM_DRAFT_revN.zip`, `CONFIRM_DRAFT_current.zip` (download name collisions;
   macOS Archive Utility creates a folder named after the zip when there are multiple
   top-level entries, which then collides across orders).
-- The ZIP has exactly one top-level directory named with the **real customer order number**, then the drawing version directory: `<ORDER_ID>/<VER>/...`.
+- For an order, the ZIP has exactly one top-level directory named with the **real customer order number**, then the drawing version directory: `<ORDER_ID>/<VER>/...`.
   Keep CHANGELOG inside `<ORDER_ID>/<VER>/DOC/{VER}_CHANGELOG.txt`. No loose top-level files beside the order directory.
 - The dated archive path is `客户图纸/YYYYMMDD/<ORDER_ID>/`. Store the live `{VER}_CONFIRM_DRAFT.zip` directly in this order folder, alongside the extracted/current `<VER>/` directory; do not put the ZIP inside `<VER>/`.
 - After extraction, the ZIP itself creates `<ORDER_ID>/<VER>/...`, with the PDF under `<ORDER_ID>/<VER>/PDF/` and the other deliverables under their corresponding folders. Example: `客户图纸/20261118/3316998865128012695/{VER}_CONFIRM_DRAFT.zip` extracts to `3316998865128012695/<VER>/PDF/...`.
-- Never substitute VER, date, sequence, price, or a local task folder for the real order number. If the order number is absent, do not create a falsely named outbound archive; keep the work in the order workspace and ask for the order number.
+- Never substitute VER, date, sequence, price, or a local task folder for the real order number. If no order number exists, use the explicit unordered-project namespace in [fixed local archive](local-drawing-archive.md); the ZIP prefix is `<PROJECT_NAME>/<VER>/`. Do not invent an order ID or scatter final packages in work folders.
 - Chat attachments must point at the VER-prefixed paths so the downloaded
   filename on disk also carries VER.
+
+The final reply must include the existing live ZIP’s **full absolute path**; a download link alone is insufficient. Use `scripts/archive_delivery.py` after the engineering gates to preserve bytes and publish to the fixed directory.
 
 ## When to bump factory vN (NEW DEFAULT — user t43u/t44u / v2.8.11)
 

@@ -2,10 +2,12 @@
 name: step-sheetmetal-delivery
 description: 核验STEP与钣金要求；为两类矩形箱体生成分件/装配/爆炸STEP、真实展开激光DXF及三视折弯PDF，强制核验03盖角和完整交付；也用于既有项目审核及窄改，纯格式转换不适用。
 metadata:
-  version: "2.8.95"
+  version: "2.8.96"
 ---
 
 # STEP 钣金审核与可复现出图
+
+**设计指导书与固定落盘（2.8.96，用户2026-12-03）**：钣金工艺/紧固件审核按需读[《钣金设计指导书》提取](references/sheetmetal-design-guide-lw-sop-js-213.md)，保留页码、适用范围和原文疑点；M4压铆螺钉、螺母及螺母柱必须区分，不能见凸圈就删掉原型安装孔或留实料，也不能把其中一个孔径用于全部M4件。新知识不静默修改本单原型、0.5mm盖体余量或红蓝金样。最终图纸统一[固定归档](references/local-drawing-archive.md)：有订单走`客户图纸/YYYYMMDD/<订单号>/<VER>/`；无订单走`客户图纸/YYYYMMDD/无订单/<项目名>/<VER>/`，不再因缺订单号散放最终包。使用`scripts/archive_delivery.py`落盘并核ZIP字节；回复必须给当前ZIP完整绝对路径。归档校验不代替制造门禁。
 
 **JSON标注基准保留（2.8.94，003纠错）**：世界孔心用于建模，原图/JSON sketch显示尺寸须按其明确基点直接落图，不静默替换成另一外边距。基点不在实际板边时画出基准线并标清与板边的关系，禁止从板边画线却填基点尺寸，禁止为改标注平移孔。详见[JSON原标注基准](references/direct-dimensions-ordinary-boxes.md#json原标注基准必须保留2026-11-23003纠错)。
 
@@ -150,7 +152,7 @@ metadata:
 11. **确认稿版本：工厂 vN vs revN（用户 t69u，2026-10-28，v2.8.8；**部分被规则14 取代**）**：完整配方见[确认稿版本规则](references/confirm-draft-versioning.md)。保留前五段 `S-材质-板厚-日期-编号`，旧厂版完整 ZIP+.sha256 移入 `SUPERSEDED/`。~~原句「PDF 版式/README/打包等非几何微调不升工厂 v」已被用户硬性规则14（t43u/t44u）废止~~——**凡用户将下载/解压的新确认稿包，默认升工厂 vN**（见规则14）。同厂版内部快照仍可用：现场文件始终叫 `{VER}_CONFIRM_DRAFT.zip`（=当前），并另拷 `{VER}_CONFIRM_DRAFT_revN.zip`+.sha256（N 从已有 rev 取下一整数，无则从 0），在 `{VER}_CHANGELOG.txt` 追加一行 `YYYY-MM-DD HH:MM Asia/Shanghai | revN | 简述 | sha256=<hex>`；助手 `scripts/snapshot_confirm_rev.py DIR [note]`（内部快照，**不是**对外区分主路径）。对外只认 live zip+sha256，旧聊天附件不作当前包；revN+CHANGELOG 建立后停止再用 `_before_*` 临时备份名（既有 before_* 可回填进 revN，验证后再进 SUPERSEDED）。
 12. **折弯 PDF 统一配色管线（用户 t37u/t38u/t39u，2026-10-28，v2.8.9；金样哈希门禁 t61u / v2.8.27；视觉金样 Harry t59u/t60u / v2.8.45）**：用户原话「其他图的配色跟你的也不一样」「这个配置一致是之前pdf都在执行的 为什么到你这就不行了」「这个加到最新的skills中」。现场确认稿折弯 PDF **必须**走订单 `addendum-tools/make_bend_pdf.py` + `pdf_common.py`（**视觉金样自 v2.8.45 / Harry t59u**：`S-201-1-20261031-001-v1`；冻结脚本 `assets/bend-pdf-golden-001-visual/`；新单必须从此目录 `cp`/`symlink` 到订单 `addendum-tools/`，**出图前五文件 sha256 必须与金样一致**（`make_bend_pdf.py`/`pdf_common.py`/`bidir.py`/`views.py`/`engine_u_endplates.py`，规则26），禁止订单内改完当交付引擎。旧 `assets/bend-pdf-golden-004-v2/`（t43u 配色）及 `box-550x195x150` / `box-180x420x175` 仅历史——004-v2 的 matplotlib engine 默认 dim≈5–6.5pt 是后期 PDF「字小」主因，新单勿再 cp。），**禁止**另起灰框 `tools/pdf.py` / 自造 `*_BEND_DRAWING_A3.pdf` 版式顶替交付。固定视觉：海军蓝页眉条（约 RGB 0.10,0.22,0.45）白字标题+发布名+**出图 YYYY-MM-DD HH:MM Asia/Shanghai**（规则15）；其下红条材料栏（约 0.82,0.1,0.1）写材料/板厚/Ri/K/数量/确认稿；尺寸线蓝（DIMC≈0,0.2,0.65）；关键孔位/警告红字；轴测 **绿盖+褐/金箱体**；零件表浅蓝表头；全中文 A3 横（页数按规则6/32，可不限4页）；字高≥约3.3 mm（≈9.4 pt，与001-v1同级）；CJK 用 `scripts/build_cjk_subset_ttf.py` **按本单 PDF 源字面现建子集**（改字后必须重建，否则缺「铰/链/锁/叠」等豆腐字）；尺寸读本版 STEP/DXF/孔表并写 sources。新单：从已验证订单 `cp -r …/addendum-tools` 再改 cfg/孔位，不得复制灰框脚本。技能原生/门禁用的 `pipelines/*/pdf.py` 或 13 页 THREE_VIEWS 只作内部证据，**不**当用户确认稿外观。
 
-13. **唯一归档根目录与订单路径固定（用户明确约定，2026-11-26；2.8.95）**：本工作区最终图纸的唯一主归档根目录固定为 `/Users/liweitas001/Desktop/aiqing/work/drawing/客户图纸/`。每单只按 `客户图纸/YYYYMMDD/<真实订单号>/<VER>/` 放一份当前完整版本目录；同一 `<真实订单号>` 目录内，与版本目录并列放唯一当前 `{VER}_CONFIRM_DRAFT.zip` 及其 `.sha256`。`YYYYMMDD` 取本单订单日码/VER日期段，不取出图当天。PDF固定在 `<VER>/PDF/`，其余STEP、DXF、DOC、PREVIEW、EVIDENCE在同一个版本目录下。ZIP内部固定为 `<真实订单号>/<VER>/...`，不得另加WORK、run、日期、序号或第二层重复订单号。处理中间文件只放 `订单待确认/<真实订单号>/<VER>/`；禁止把最终稿散放到 `WORK_vN`、`run_vN`、临时分支目录，禁止在多个根目录另存同一当前版本。版本升级时，新VER成为唯一当前版本，旧版整目录、ZIP和校验文件移到该订单目录的 `SUPERSEDED/`。缺少真实订单号时只留工作区，不生成/移动正式归档。**不得将VER当外层订单目录，也不得把日期、序号、金额当订单号。**本条优先于旧的ZIP层级及任何临时脚本默认路径。详见[确认稿版本规则](references/confirm-draft-versioning.md)与[交付契约](references/delivery-contract.md)。
+13. **唯一归档根目录与订单路径固定（用户2026-11-26约定、2026-12-03重申；2.8.96）**：最终根目录固定为 `/Users/liweitas001/Desktop/aiqing/work/drawing/客户图纸/`。有订单只按`YYYYMMDD/<真实订单号>/<VER>/`归档；无订单固定按`YYYYMMDD/无订单/<项目名>/<VER>/`归档，项目名不冒充订单号，不因缺订单号将成品留在任意工作目录。日期沿订单日码或无订单项目首次建档日，修订不换日期。ZIP与`.sha256`放在同一身份目录、与`<VER>/`并列，内部为`<订单号或项目名>/<VER>/...`；PDF在`<VER>/PDF/`，套料必须有独立`NEST/`或既有`DXF/NEST/`目录及同版预览，不能混入单件CUT就称齐套。旧登记版本进同身份的`SUPERSEDED/`，只留一份当前包。中间文件放`订单待确认/<订单号>/<VER>/`或`订单待确认/无订单/<项目名>/<VER>/`；`设计待确认`、Downloads、临时run路径不是最终地址。发布前用`scripts/archive_delivery.py`核固定落盘、ZIP成员和字节，最终回复给当前ZIP完整绝对路径，不能只有链接。本条优先于旧宿主同步和缺订单号停工的历史规则。详见[固定归档及工具](references/local-drawing-archive.md)、[版本规则](references/confirm-draft-versioning.md)和[交付契约](references/delivery-contract.md)。
 
 
 14. **新确认稿包默认升工厂 vN（用户 t43u/t44u，2026-10-28，v2.8.11；取代规则11 中「PDF/打包不升工厂 v」）**：用户原诉求——解压后文件夹/文件仍是 `…-v1`，要把尾缀改成真实版本 `v2/v3/…`。**凡用户将下载/解压的新 outbound CONFIRM_DRAFT**（含 PDF 版式/布局、打包/zip 命名、README，**以及**几何/孔位/结构变更）**一律 bump 工厂尾缀 vN**（v1→v2→v3…）。完整更名：zip 文件名=`{NEW_VER}_CONFIRM_DRAFT.zip`；ZIP内路径按规则13为`<订单号>/<NEW_VER>/`，内层目录及每个图纸文件仍以前缀`{NEW_VER}`命名；旧厂版完整 live zip(+sha256) 移入 `SUPERSEDED/`；写 CHANGELOG 说明升版原因；`production_release=false` 除非用户另说。前五段 `S-材质-板厚-日期-编号` 在同单修订时不变，只升尾缀 `-vN`；几何未变时用 `release_package.py rename`（几何哈希必须不变）。**revN** 仍可作*当前*工厂 VER 下的内部快照，但**对外区分以工厂 vN 为准**，不要靠旧 v1 名下的裸 `CONFIRM_DRAFT_revN` 给用户当解压目录；新 outbound 优先 bump 工厂 v，而不是只打 revN。详见[确认稿版本规则](references/confirm-draft-versioning.md)。
@@ -239,12 +241,7 @@ metadata:
 
 26. **折弯 PDF 金样哈希门禁 + 尺寸避让（用户 t61u，2026-11-02，v2.8.27；金样目录 v2.8.45 换为 001-visual）**：`assets/bend-pdf-golden-001-visual/` 为只读公共库（视觉参考 `S-201-1-20261031-001-v1`）。出确认稿前 `scripts/check_bend_pdf_golden.py ORDER` 校验 `make_bend_pdf.py`/`pdf_common.py`/`bidir.py`/`views.py`/`engine_u_endplates.py` 对金样 sha256（允许 symlink）；不一致或缺失 → **BLOCK**。灰框 `tools/pdf.py` 禁止外发确认稿外观。`pdf_common` / u_endplates dim 路径做 text/dim bbox 碰撞避让（lane 外推或换侧）；`logs/bend_pdf_overlap.json` 报 overlap；`remaining=0` 布局 PASS（`--strict-overlap` 时非 0 亦 BLOCK）。详见 [bend-pdf-golden](references/bend-pdf-golden.md)。旧目录 `bend-pdf-golden-004-v2/` 仅历史。
 
-27. **Mac 客户图纸按日目录同步（用户 t21u / 经 UserAgent·制造接单入口确认，干画图站规，2026-11-03，v2.8.29）**：确认稿/折弯 PDF **交付完成条件**除聊天附件外，还必须同步到 Harry Mac：
-   - 目录：`/Users/harryma/Documents/Liweitas/20267/liu_0805/骊臻/客户图纸/YYYYMMDD/`（**订单日码** = VER 日期段，如 `S-201-1-20261029-009-v3` → `20261029`；不是出图当天）
-   - 文件：确认稿面 `{VER}_CONFIRM_DRAFT.zip`（必拷）；投产面同步 `{VER}_OPEN_ME.zip`；另存可选 `{VER}_BEND_PDF_A3_CN.pdf`（或包内折弯 PDF 同内容另拷）+ 对应 `.sha256`（有则拷）
-   - **只丢 Downloads / 只挂聊天附件 = 未完成交付**；Downloads 仅作可选副本
-   - 用 CopyFromBox/等价拷贝；路径被拒时换客户图纸目录重试，回报写明最终路径与 sha256
-   - 详见 [message-delivery](references/message-delivery.md)、[delivery-contract](references/delivery-contract.md)
+27. **本机最终落盘优先于历史宿主同步（2.8.96）**：当前工作区只按规则13和[固定归档](references/local-drawing-archive.md)投递到`/Users/liweitas001/Desktop/aiqing/work/drawing/客户图纸/`，不得默认另存一份到旧Harry路径。旧`/Users/harryma/Documents/Liweitas/20267/liu_0805/骊臻/客户图纸/`只保留作历史宿主来源；仅用户本次明确要求向该宿主另行同步时才执行。最终回复检查文件真实存在，并给完整当前ZIP绝对路径。
 
 
 
@@ -303,7 +300,7 @@ metadata:
 
 1. **结构由 brief 选**：缺省按用户硬性规则7（t48u 废止规则20 矩形默认）：max(L,W)≥H → `"structure":"u_endplates"` / `u_external_ends`（U + 两外封端板 + 盖，`pipelines/u_endplates/`）；否则 `u_l_t7u`。一体折端壁/底+四壁仅异形或用户明确要求。原生 `build_general_package.py` 只出确认稿候选。
 2. **DXF**：CUT/NEST 只有切割轮廓（连续、闭合、1:1 mm、无重复/重叠），**不带折弯线**；折弯线只在单独 BEND DXF（连续实线、红色 BEND 层＋文字；**任何 DXF 不得有虚线**）；NEST 只 CUT+SHEET，2440×1220 板框，边距10、件距10；**发布默认一盒一文件** `{VER}_NEST_2440x1220_1BOX.dxf`（用户 t62u，订单 qty 不进 NEST、不拆 SHEETnn）。门禁 `scripts/release_dxf.py check --role cut|bend|nest`。原生套料无板框，只作证据。
-3. **命名/ZIP + Mac 按日归档（规则27）**：发布名原样使用（只允许 `[A-Za-z0-9._-]`，否则问用户；不规范化、不自编号）；每个文件和 PDF 每页带发布名，STEP 头/DXF 内也写；文件名 ASCII；每次发布一个完整 zip，内部路径必须是 `<订单号>/<VER>/<VER及前缀文件>`，即唯一顶层为真实订单号、第二层为本版本VER；显式映射重打，testzip+逐条字节比对；`客户图纸/YYYYMMDD/<订单号>/<VER>/`也保持此层级。对外 zip **文件名仍以 VER 开头**（`{VER}_CONFIRM_DRAFT.zip` / `{VER}_CONFIRM_DRAFT_revN.zip` / `{VER}_OPEN_ME.zip`），**禁止**裸名 `CONFIRM_DRAFT*.zip` / `CONFIRM_DRAFT_current.zip`。缺少订单号时不得猜、不发错误外层结构，先取真实订单号。门禁 `scripts/release_package.py package STAGE VER --order-number ORDER_ID --zip ...`；改名 `release_package.py rename`（几何哈希必须不变）。详见规则13。
+3. **命名/ZIP + Mac 按日归档（规则27）**：发布名原样使用（只允许 `[A-Za-z0-9._-]`，否则问用户；不规范化、不自编号）；每个文件和 PDF 每页带发布名，STEP 头/DXF 内也写；文件名 ASCII；每次发布一个完整 zip，内部路径必须是 `<订单号>/<VER>/<VER及前缀文件>`，即唯一顶层为真实订单号、第二层为本版本VER；显式映射重打，testzip+逐条字节比对；`客户图纸/YYYYMMDD/<订单号>/<VER>/`也保持此层级。对外 zip **文件名仍以 VER 开头**（`{VER}_CONFIRM_DRAFT.zip` / `{VER}_CONFIRM_DRAFT_revN.zip` / `{VER}_OPEN_ME.zip`），**禁止**裸名 `CONFIRM_DRAFT*.zip` / `CONFIRM_DRAFT_current.zip`。缺少订单号时不猜编号，按规则13的“无订单/项目名”命名空间归档，ZIP外层用项目名并明确kind=project。门禁 `scripts/release_package.py package STAGE VER --order-number ORDER_ID --zip ...`；改名 `release_package.py rename`（几何哈希必须不变）。详见规则13。
 4. **折弯 PDF**：全中文、A3、页数尽量少但可读优先（总装1页+每零件1页，参考001-v1；拥挤则加页，见规则6/32）且尺寸齐全、尺寸从本版 DXF/STEP 读、字体嵌入（`scripts/build_cjk_subset_ttf.py`）；**对外确认稿必须用 addendum `make_bend_pdf` 海军蓝+红条配色（用户硬性规则12）**，禁止灰框自造版式。 **每页页眉显眼写出图时间 `出图 YYYY-MM-DD HH:MM Asia/Shanghai`（用户硬性规则15 / t75u）。**
 5. **诚实**：“计算检查通过”与“实物试折试装：未进行”分开写；production_release=false；Ri/K 标经验值（有本厂折弯扣除时按规则30 反算 K，见 t111u）；**不擅自加把手孔/线孔/顶孔**（模板见 `assets/profiles/`，仅在用户要求时用；例外：用户要求了线孔但只画1个时，按用户硬性规则8补第2个并列HOLD）；“斜角03”=本技能03盖角方案（斜角折弯收口，[lid-defaults03](references/lid-defaults03.md)），不是未知工艺；其他未知工艺名才要参考图。
 6. **冲突检查** `scripts/conflict_checks.py`：Ri>g→需 q；t≤1.2 攻 M4 → WARN 薄板攻丝警告（约1扣、易滑牙、不建议反复拆装；压铆/拉铆/点焊螺母替代列待确认，缺省仍攻丝）；接口螺钉孔须攻丝；非0退让/缝须用户来源；深 U 折弯避让；孔边→折弯切线 ≥max(3,2t+Ri)、→外形 ≥4；未要求的特征；**体面孔→盖裙下沿**（`hole_to_lid_skirt`，v2.8.20/v2.8.26）：净空<0 → ERROR「盖裙遮挡」并**主动下移 Z 至整组净空≥10**（禁止开裙缺口，除非用户明确；禁止带 ERROR 出确认稿/投产包）；0≤净空<10 → WARN（规则16/22）。
