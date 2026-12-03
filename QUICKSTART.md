@@ -1,5 +1,7 @@
 # 当前部署与历史安装说明
 
+本机最终投递先读[固定归档](references/local-drawing-archive.md)；根目录只用`/Users/liweitas001/Desktop/aiqing/work/drawing/客户图纸/`，有订单和无订单均有固定身份目录。工艺审核按需读[设计指导书提取](references/sheetmetal-design-guide-lw-sop-js-213.md)。此本机约定优先于下文历史宿主/临时输出示例；最终回复带完整ZIP绝对路径。
+
 ## 当前入口（2026-11-12，优先于下文历史调用）
 
 当前版本 2.8.58，基于 27 服务器 2.8.46 部署快照。新箱体出图统一为 `sm golden` → `scripts/build_golden_package.py`，PDF 只走 `bend-pdf-golden-001-visual`。brief 必填客户原话 `customer_requirement_text`，可选后续原话数组 `customer_requirement_updates`，几何参数仍需单独填写；原文及修改记录自动排入工艺 PDF 末尾。实际参数、支持结构、环境变量和调用方式见 [README](README.md)。本仓库不包含另行部署的 MCP/HTTP 服务。
