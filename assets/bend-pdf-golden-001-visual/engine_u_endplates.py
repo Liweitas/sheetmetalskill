@@ -130,9 +130,9 @@ if JOB.get('lid_pair_end_review'):
     _SKIRT_NOTE=f'侧孔上缘至盖裙下沿 {H-skirt-max(h["point"][2]+h["diameter"]/2 for h in _PANEL):g} mm'
 
 if JOB.get('lid_two_circle_review'):
-    if (STRUCTURE!='u_endplates' or len(JOB.get('lid_ports') or [])!=2 or len(HANDLE_CX)!=1 or
-            _PANEL or _RECTS or len(_TOP4)!=4 or _TOP_SUPPORTS):
-        raise ValueError('lid_two_circle_review requires two lid circles, one lid handle, verified side or top fixing coordinates')
+    if (STRUCTURE!='u_endplates' or len(JOB.get('lid_ports') or [])!=2 or len(HANDLE_CX) not in (1,2) or
+            _PANEL or _RECTS or _TOP4 or _TOP_SUPPORTS):
+        raise ValueError('lid_two_circle_review requires two lid circles, one or two lid handles, no panel features, and no top support holes')
     _END_SUMMARY=f'箱体无功能孔；盖顶{len(JOB["lid_ports"])}功能孔/{len(rep["handle_holes"])}把手孔/{len(_TOP4)}固定孔'
 
 if JOB.get('dual_end_interfaces_review'):
@@ -2203,14 +2203,15 @@ else:
                 # Actual baseline/chain dimensions; all values use this order's geometry.
                 ports=sorted([h for h in (JOB.get('lid_ports') or []) if not any(abs(h['x']-f['formed'][0])<1e-6 and abs(h['y']-f['formed'][1])<1e-6 for f in _TOP4)],key=lambda h:h['y'])
                 if ports and JOB.get('lid_two_circle_review'):
-                    if len(ports)!=2 or len(HANDLE_CX)!=1 or _PANEL or _RECTS or _TOP_SUPPORTS:
-                        raise ValueError('lid_two_circle_review requires two lid circles, one lid handle, and lid-only fixings')
+                    if len(ports)!=2 or len(HANDLE_CX) not in (1,2) or _PANEL or _RECTS or _TOP4 or _TOP_SUPPORTS:
+                        raise ValueError('lid_two_circle_review requires two lid circles, one or two lid handles, no panel features, and no top support holes')
                     lower,upper=ports
                     for i,port in enumerate(ports):
                         xx,yy=port['x'],port['y']
                         dimh(a3,-OH,xx,-12 if i==0 else W+4,-OH,yy,f'{xx+OH:g}')
                         dimv(a3,-OH if i==0 else yy,yy if i==0 else W+OH,xx+29,xx,xx,f'{yy+OH if i==0 else W+OH-yy:g}')
-                        a3.annotate(f'P{i+1} Ø{port["d"]:g}',(xx,yy),(xx+(35 if i==0 else 90),yy+(20 if i==0 else -2)),fontsize=FS_NOTE,color=REDC,arrowprops=dict(arrowstyle='-',color=REDC,lw=.4))
+                        label_xy=(xx+35,yy+20) if i==0 else (xx-38,yy+24)
+                        a3.annotate(f'P{i+1} Ø{port["d"]:g}',(xx,yy),label_xy,fontsize=FS_NOTE,color=REDC,arrowprops=dict(arrowstyle='-',color=REDC,lw=.4))
                     dimv(a3,lower['y'],upper['y'],upper['x']+59,lower['x'],upper['x'],f'Y心距{upper["y"]-lower["y"]:g}')
                     a3.annotate(f'两孔X差{abs(upper["x"]-lower["x"]):g}',(upper['x'],upper['y']),(-30,W*.66),fontsize=FS_NOTE,color=BLU,arrowprops=dict(arrowstyle='-',color=BLU,lw=.4))
                 elif ports:
@@ -2486,6 +2487,8 @@ else:
         if JOB.get('flat_hole_tables'): label_flat_holes(a,'LID')
         elif (JOB.get('battery_lid_edge_review') or JOB.get('battery_lid_region_review')) or JOB.get('dual_end_interfaces_review') or JOB.get('handle_pair_review') or JOB.get('lid_pair_end_review') or JOB.get('lid_two_circle_review'):
             for i,(xx,yy,dd) in enumerate(sorted(P['LID']['flat_circles']),1):
+                if JOB.get('lid_two_circle_review') and abs(dd-4.5)<1e-6:
+                    continue  #盖裙固定孔另在固定孔页完整标注，避免与功能/把手孔号挤叠
                 delta=(12 if xx<lfx/2 else -12)
                 if (JOB.get('lid_two_circle_review') or JOB.get('dual_end_interfaces_review') or (JOB.get('battery_lid_edge_review') or JOB.get('battery_lid_region_review'))) and abs(dd-6.6)<1e-6:delta=-delta
                 if _BATTERY_SIDE and abs(dd-4.5)<1e-6:
@@ -2517,16 +2520,24 @@ else:
             a2.text(cx, local_cy + 55, ('把手' if JOB.get('lid_rectangles') else (f'把手\n盖左下({cx+OH:g},{local_cy+OH:g})' if _TOP4 else f'把手\n({cx:g},{local_cy:g})')), fontsize=_fs(9.4), ha='center', color=BLU)
         for h in LID_HOLES:
             a2.add_patch(Circle((h['x'], h['y']), h['d'] / 2, fill=False, ec=REDC, lw=0.7))
-        hole_labels(a2, [h for h in LID_HOLES if not (_TOP4 and h['id'].startswith('F'))])
+        if JOB.get('lid_two_circle_review'):
+            ports=sorted((JOB.get('lid_ports') or []),key=lambda h:h['y'])
+            for i,h in enumerate(ports):
+                label_xy=(h['x']+28,h['y']+20) if i==0 else (h['x']-28,h['y']+20)
+                a2.annotate(f'P{i+1} Ø{h["d"]:g}',(h['x'],h['y']),label_xy,fontsize=FS_NOTE,color=REDC,
+                            arrowprops=dict(arrowstyle='-',color=REDC,lw=.4))
+        else:
+            hole_labels(a2, [h for h in LID_HOLES if not (_TOP4 and h['id'].startswith('F'))])
         for rr in JOB.get('lid_rectangles') or []:
             xx,yy=rr['center'];ww,hh=rr['size'];a2.add_patch(Rectangle((xx-ww/2,yy-hh/2),ww,hh,fill=False,ec=REDC));a2.text(xx,yy,rr['id'],fontsize=FS_NOTE,color=REDC,ha='center')
         if (JOB.get('battery_lid_edge_review') or JOB.get('battery_lid_region_review')) or JOB.get('dual_end_interfaces_review') or JOB.get('handle_pair_review') or JOB.get('lid_pair_end_review') or JOB.get('lid_two_circle_review'):
             box(ax,280,25,125,145,[
                 '展开孔心：平坯左/右、下/上；mm',
-            ]+[f'F{i:02} Ø{dd:g} X{xx:.2f}/{lfx-xx:.2f} Y{yy:.2f}/{lfy-yy:.2f}' for i,(xx,yy,dd) in enumerate(sorted(P['LID']['flat_circles']),1)]+[
+            ]+[f'F{i:02} Ø{dd:g} X{xx:.2f}/{lfx-xx:.2f} Y{yy:.2f}/{lfy-yy:.2f}' for i,(xx,yy,dd) in enumerate(sorted(q for q in P['LID']['flat_circles'] if not (JOB.get('lid_two_circle_review') and abs(q[2]-4.5)<1e-6)),1)]+[
             ]+[f'R{i} {x1-x0:g}×{y1-y0:g} 心X{(x0+x1)/2:.2f}/{lfx-(x0+x1)/2:.2f} Y{(y0+y1)/2:.2f}/{lfy-(y0+y1)/2:.2f}' for i,(x0,y0,x1,y1) in enumerate(sorted(P['LID'].get('flat_rectangles') or []),1)]+[
                 '各孔F号与本页展开对应；成形位置见首页。',
                 f'功能圆孔{len(JOB.get("lid_ports") or [])}；方口{len(JOB.get("lid_rectangles") or [])}；把手孔{len(rep.get("handle_holes") or [])}；角部孔{len(_TOP4)}。',
+                *(['盖裙Ø4.5固定孔坐标见固定孔页。'] if JOB.get('lid_two_circle_review') else []),
                 (f'{len(rep["holes"])}个Ø4.5位于盖裙侧面，非盖顶角孔。' if _BATTERY_SIDE else '盖顶螺钉承接结构未定HOLD。'),
                 '外表面朝读者，展开未镜像。',
             ],title='实际CUT全部孔双向尺寸',fs=_fs(9.4),ec=REDC)

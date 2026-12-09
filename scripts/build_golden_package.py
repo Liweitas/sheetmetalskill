@@ -244,6 +244,7 @@ def pipe_brief(brief, code):
         "ordinary_local_dimensions_review": bool(brief.get('ordinary_local_dimensions_review', False)),
         "show_review_overall_dimensions": bool(brief.get('show_review_overall_dimensions', False)),
         "detailed_lid_review": bool(brief.get('detailed_lid_review', False)),
+        "lid_two_circle_review": bool(brief.get('lid_two_circle_review', False)),
         "compact_wrap_review": bool(brief.get('compact_wrap_review', False)),
         "structure": structure,
         "release": code,
@@ -354,6 +355,10 @@ def main(argv):
     if len(pdfs) != 1:
         fail('golden pdf missing')
     run('render', 'pdftoppm', '-png', '-r', '90', pdfs[0], work_root / 'page')
+    pdf_dir = stage / 'PDF'
+    pdf_dir.mkdir(exist_ok=True)
+    pdf_final = pdf_dir / pdfs[0].name
+    pdfs[0].replace(pdf_final)
     doc, evidence = stage / 'DOC', stage / 'EVIDENCE'
     doc.mkdir(); evidence.mkdir()
     rep = json.loads((work_root / 'work/report.json').read_text())
@@ -385,6 +390,8 @@ def main(argv):
               '图纸PDF仅由skill金样五文件生成；完整日志及各阶段资源记录见EVIDENCE。\n'
               '实物试折试装未进行，非生产放行。\n')
     (doc / f'{code}_README.txt').write_text(readme)
+    change_log = src.get('change_log') or ['首版确认稿；几何和孔位按来源资料制作。']
+    (doc / f'{code}_CHANGELOG.txt').write_text('\n'.join(change_log) + '\n', encoding='utf-8')
     (doc / f'{code}_CUSTOMER_REQUIREMENT.txt').write_text(job['customer_requirement_text'], encoding='utf-8')
     (doc / f'{code}_PARAMS.json').write_text(json.dumps(job, ensure_ascii=False, indent=2))
     for folder in (work_root / 'work', logs):
@@ -405,7 +412,7 @@ def main(argv):
     run('package', FC, '-B', HERE / 'release_package.py', 'package', stage, code,
         '--order-number', order_number, '--zip', out / f'{code}_CONFIRM_DRAFT.zip', '--dxf-python', FC,
         '--pdf-max-pages', '6')
-    print(json.dumps({"ok": True, "pdf": str(pdfs[0]), "drawing_code": code,
+    print(json.dumps({"ok": True, "pdf": str(pdf_final), "drawing_code": code,
                       "pipeline": "bend-pdf-golden-001-visual",
                       "production_release": False}, ensure_ascii=False))
 
