@@ -133,6 +133,11 @@ if JOB.get('lid_two_circle_review'):
     if (STRUCTURE!='u_endplates' or len(JOB.get('lid_ports') or [])!=2 or len(HANDLE_CX) not in (1,2) or
             _PANEL or _RECTS or _TOP4 or _TOP_SUPPORTS):
         raise ValueError('lid_two_circle_review requires two lid circles, one or two lid handles, no panel features, and no top support holes')
+    if len(HANDLE_CX)==2:
+        rotations=(JOB.get('handles') or {}).get('rotations') or []
+        paired=sorted(zip(HANDLE_CX,rotations))
+        if [r for _,r in paired] != [0,180]:
+            raise ValueError('paired lid handles must face inward: left rotation 0, right rotation 180')
     _END_SUMMARY=f'箱体无功能孔；盖顶{len(JOB["lid_ports"])}功能孔/{len(rep["handle_holes"])}把手孔/{len(_TOP4)}固定孔'
 
 if JOB.get('dual_end_interfaces_review'):
@@ -2494,6 +2499,8 @@ else:
                 if _BATTERY_SIDE and abs(dd-4.5)<1e-6:
                     delta=8 if xx<lfx/2 else -8
                     a.annotate(f'F{i:02}',(xx,yy),(xx+delta/a.s,yy),fontsize=FS_NOTE,color=BLU,va='center',ha='left' if delta>0 else 'right',arrowprops=dict(arrowstyle='-',color=BLU,lw=.35))
+                elif JOB.get('lid_two_circle_review') and dd>10:
+                    a.annotate(f'F{i:02}',(xx,yy),(xx+22/a.s,yy+8/a.s),fontsize=FS_NOTE,color=BLU,ha='left',arrowprops=dict(arrowstyle='-',color=BLU,lw=.35))
                 else:
                     a.annotate(f'F{i:02}',(xx,yy),(xx+delta/a.s,yy+(3 if yy<lfy/2 else -3)/a.s),fontsize=FS_NOTE,color=BLU,ha='left' if delta>0 else 'right',arrowprops=dict(arrowstyle='-',color=BLU,lw=.35))
         if (JOB.get('battery_lid_edge_review') or JOB.get('battery_lid_region_review')):
