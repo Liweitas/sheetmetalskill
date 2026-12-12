@@ -29,7 +29,7 @@ ARCHIVE_BASE/
 
 客户与需求分开命名。job.id是本次设计ID，未提供delivery身份时仅作requirement ID，不猜客户编号。未指定revision时使用北京时间到秒+输入哈希后缀，避免分钟重名；工程文件仍使用同一北京时间分钟STAMP。历史修订原地保留，不覆盖/删除。发布ZIP是当前修订完整副本，不把旧修订混入。
 
-确认稿 ZIP 版本（用户 t69u / v2.8.8；t40u / v2.8.10；**t43u/t44u / v2.8.11 升版默认**）：**凡用户将下载的新 CONFIRM_DRAFT 默认升工厂 vN**（含 PDF/打包/README 及几何变更；废止「仅几何才升 v」）。旧厂版 live zip(+sha256) 进 `SUPERSEDED/`；CHANGELOG 写原因；`production_release=false` 除非用户另说。revN 仅内部快照，对外以工厂 vN 为准。对外只信 live `{VER}_CONFIRM_DRAFT.zip`+.sha256。对外 zip **文件名必须以 VER 开头**（`{VER}_CONFIRM_DRAFT.zip` / `{VER}_CONFIRM_DRAFT_revN.zip` / `{VER}_OPEN_ME.zip`）；**禁止**裸名 `CONFIRM_DRAFT*.zip` / `CONFIRM_DRAFT_current.zip`。按用户明确约定，ZIP文件存放在`客户图纸/YYYYMMDD/<订单号>/`；解压后ZIP内唯一顶层为真实订单号，下一层为唯一`<VER>/`，PDF位于`<订单号>/<VER>/PDF/`，内层图纸文件前缀VER。订单号缺失时不能用VER、日期、序号或任务目录冒充，先索取真实订单号。见[确认稿版本规则](confirm-draft-versioning.md)。
+确认稿 ZIP 版本（用户 t69u / v2.8.8；t40u / v2.8.10；**t43u/t44u / v2.8.11 升版默认**）：**凡用户将下载的新 CONFIRM_DRAFT 默认升工厂 vN**（含 PDF/打包/README 及几何变更；废止「仅几何才升 v」）。旧厂版 live zip(+sha256) 进 `SUPERSEDED/`；CHANGELOG 写原因；`production_release=false` 除非用户另说。revN 仅内部快照，对外以工厂 vN 为准。对外只信 live `{VER}_CONFIRM_DRAFT.zip`+.sha256。对外 zip **文件名必须以 VER 开头**（`{VER}_CONFIRM_DRAFT.zip` / `{VER}_CONFIRM_DRAFT_revN.zip` / `{VER}_OPEN_ME.zip`）；**禁止**裸名 `CONFIRM_DRAFT*.zip` / `CONFIRM_DRAFT_current.zip`。按用户明确约定，ZIP文件存放在`客户图纸/YYYYMMDD/<订单号>/`；解压后ZIP内唯一顶层为真实订单号，下一层为唯一`<VER>/`，PDF位于`<订单号>/<VER>/PDF/`，内层图纸文件前缀VER。订单号缺失时不能用VER、日期、序号或任务目录冒充；按[固定归档](local-drawing-archive.md)走`客户图纸/YYYYMMDD/无订单/<项目名>/`，ZIP内部为`<项目名>/<VER>/...`并明确项目身份。见[确认稿版本规则](confirm-draft-versioning.md)。
 
 可选job.delivery由references/job.schema.json验证：
 
@@ -83,6 +83,8 @@ SOURCE_DELIVERY_STATUS逐一列原件/确认图/STEP、每件展开状态、套�
 `python3 -B -m unittest discover -s tests -v`；`python3 -B scripts/selftest_delivery_contract.py --output /ABS/NEW_TEST`会从包内纯合成raw job执行两种尺寸结构、未知材料/K源审计、必交缺件、错版本/材料/t、套料漏件/重叠/尺度、ZIP缺失及实际原生方向伪报反例。模拟授权明确标SYNTHETIC，绝非客户许可。作者结果与R06历史独立验收分别保存；R07须另由独立agent前向复验。
 
 
-## 对外交付落盘（Mac · 规则27）
+## 对外交付落盘（本机固定根目录）
 
-数字齐套 zip 生成后，执行方还必须将 `{VER}_CONFIRM_DRAFT.zip`（及折弯 PDF、sha256）同步到 Harry Mac 路径 `…/骊臻/客户图纸/YYYYMMDD/`（订单日码）。只写 box/Downloads/聊天不算本契约下的完成交付。
+当前工作区最终目录统一为`/Users/liweitas001/Desktop/aiqing/work/drawing/客户图纸/`；规则13及[固定归档](local-drawing-archive.md)优先于旧宿主路径。有订单为`YYYYMMDD/<真实订单号>/<VER>/`；无订单为`YYYYMMDD/无订单/<项目名>/<VER>/`。ZIP和SHA在身份目录内与版本目录并列，当前包唯一，旧登记版本进入SUPERSEDED。
+
+先完成制造/齐套门禁，再用`scripts/archive_delivery.py`做固定落盘和字节往返校验；不能以归档成功替代制造验收。最终回复必须给本次ZIP的完整绝对路径。旧Harry目录仅是历史宿主，用户未要求时不另行复制。

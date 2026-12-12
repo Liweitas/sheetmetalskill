@@ -46,3 +46,8 @@
 - 箱体面线孔/品字/IEC/电表口等：合盖后孔顶→盖裙自由下沿（H−skirt）净空；<0 → ERROR（文案含「盖裙遮挡」）；0≤净空<10 → WARN（规则16 靠盖裙10mm）。
 - 不含箱体 M4 固定孔与盖裙螺钉孔。
 - 强制写入 PDF 第1页 / CONFIRMATION / README：`conflict_checks.hole_to_lid_skirt` + `lid_skirt_force_lines_cn`。详见 [hole-to-lid-skirt](hole-to-lid-skirt.md)。
+
+
+## 用户提供的设计指导书（2026-12-03）
+
+按需读[《钣金设计指导书》提取：紧固件](sheetmetal-design-guide-lw-sop-js-213.md)。其中M4的FH压铆螺钉、S压铆螺母、B盲孔螺母柱与BSO/SO螺柱采用不同安装孔；表中值只适用于对应类型/选型，不是统一的M4孔径。源孔明确时不凭外观改成“翻孔留料”或只画参考圆，必须保持实际CUT/NEST孔与已确定需求一致。现有原型与新选型有功能冲突时列明差异再处理，不能静默删改孔。
