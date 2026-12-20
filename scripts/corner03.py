@@ -3,12 +3,17 @@
 import math,json,argparse,hashlib
 from pathlib import Path
 
-def profile(t,ri,skirt,seam,ba):
+def profile(t,ri,skirt,seam,ba,*,fold_order='long_first',long_axis='x'):
  values=[t,ri,skirt,seam,ba]
  if any(not isinstance(x,(int,float)) or isinstance(x,bool) or not math.isfinite(x) for x in values):raise ValueError('finite t,Ri,skirt,corner seam and BA required')
  if t<=0 or ri<=0 or skirt<=ri+t or not 0<=seam<ri or ba<=0:raise ValueError('unsupported03 range: positive t,Ri,BA; skirt>Ro; 0<=seam<Ri; use separate CAD design outside this adapter')
+ if fold_order not in ('long_first','short_first_legacy') or long_axis not in ('x','y'):raise ValueError('explicit supported fold order and long axis required')
  ro=ri+t;A=skirt-ro;B=A+ba
- return {'Ro':ro,'A':A,'B':B,'short_skirt_retreat':t+seam,'P1':[B-ro,A],'P2':[B,B],'P3':[A,B-(ri-seam)]}
+ # The first-folded pair retreats at its ends; the second pair closes the corners.
+ # Keep a named legacy readback mode; never call the old opening long-first.
+ retreat_axis=long_axis if fold_order=='long_first' else ('y' if long_axis=='x' else 'x')
+ p1,p3=([B-(ri-seam),A],[A,B-ro]) if retreat_axis=='x' else ([B-ro,A],[A,B-(ri-seam)])
+ return {'Ro':ro,'A':A,'B':B,'fold_order':fold_order,'long_axis':long_axis,'long_skirt_retreat':t+seam if fold_order=='long_first' else 0,'short_skirt_retreat':0 if fold_order=='long_first' else t+seam,'P1':p1,'P2':[B,B],'P3':p3}
 
 def spec(doc):
  from create_intake import apply_lid_defaults
@@ -30,7 +35,7 @@ def spec(doc):
  if v(req['dimension_basis'])!='outer':raise ValueError('this adapter needs explicit body OUTER dimensions')
  L=v(req['dimensions'][v(req['length_axis'])]);W=v(req['dimensions'][v(req['width_axis'])]);H=v(req['dimensions'][v(req['height_axis'])])
  if any(x is None or x<=0 for x in [L,W,H]):raise ValueError('body outer dimensions and axes required')
- p=profile(t,ri,skirt,seam,ba);bd=2*(ri+t)-ba;flat=[L+2*(g+t)+2*skirt-2*bd,W+2*(g+t)+2*skirt-2*bd]
+ p=profile(t,ri,skirt,seam,ba,long_axis='x' if L>=W else 'y');bd=2*(ri+t)-ba;flat=[L+2*(g+t)+2*skirt-2*bd,W+2*(g+t)+2*skirt-2*bd]
  if min(flat)<=2*p['B']:raise ValueError('corners overlap; unsupported dimensions')
  return dict(p,t=t,Ri=ri,skirt=skirt,corner_gap=seam,g_single=g,q=v(lid['roof_gap']),BA=ba,BD=bd,K_ANSI=k,body_outer=[L,W,H],flat_size=flat)
 
