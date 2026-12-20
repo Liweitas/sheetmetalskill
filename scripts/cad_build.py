@@ -48,14 +48,18 @@ def main():
             face=Part.Face(surf,wire);face.validate()
             if not face.isValid():raise ValueError("03 cylindrical trim face invalid")
             return face.makeOffsetShape(-t,1e-7,fill=True)
-        b1=bend(cx,hx);savecy=cy;cy=cx;b2=bend(hy-ro,hy-t-cg);cy=savecy
+        # First fold the physically longer pair. Its ends retreat, allowing the
+        # full-span shorter pair to close second. X is not always the long axis.
+        x_first=L>=W
+        b1=bend(cx,hx-t-cg if x_first else hx);savecy=cy;cy=cx;b2=bend(hy-ro,hy if x_first else hy-t-cg);cy=savecy
         m=F.Matrix();m.A11=0;m.A13=1;m.A31=-1;m.A33=0;b2=b2.transformed(m)
         bends=[b1,reflect(b1,2),b2,reflect(b2,0)]
         if max(abs(a.common(b).Volume) for a,b in itertools.combinations(bends,2))>1e-5:raise ValueError("03 lid bend corners intersect")
         roof=box(2*cx,t,2*cy,(-cx,H-t,-cy))
-        longwall=box(2*hx,straight,t,(-hx,bottom,hy-t))
-        shortwall=box(t,straight,2*(hy-t-cg),(hx-t,bottom,-hy+t+cg))
-        lid=roof.multiFuse(bends+[longwall,reflect(longwall,2),shortwall,reflect(shortwall,0)]).removeSplitter()
+        xspan=hx-t-cg if x_first else hx;zspan=hy if x_first else hy-t-cg
+        xwall=box(2*xspan,straight,t,(-xspan,bottom,hy-t))
+        zwall=box(t,straight,2*zspan,(hx-t,bottom,-zspan))
+        lid=roof.multiFuse(bends+[xwall,reflect(xwall,2),zwall,reflect(zwall,0)]).removeSplitter()
         tr=F.Matrix();tr.A22=0;tr.A23=-1;tr.A32=1;tr.A33=0;lid=lid.transformed(tr);lid.translate(V(L/2,W/2,0))
         return lid
     if j["method"]=="u_external_ends":
@@ -181,6 +185,10 @@ def main():
                 flat=flat.transformed(rot);bb=flat.BoundBox;delta=V(-bb.XMin,-bb.YMin,-bb.ZMax);flat.translate(delta);lines.translate(delta)
                 combined=F.Placement(delta,F.Rotation()).toMatrix().multiply(rot)
                 report['parts'][name]['bend_records']=bend_records(bends,combined,root+1,normal,[[[p.x,p.y] for p in edge.discretize(Number=2)] for edge in lines.Edges])
+                if name=='LID':
+                    from lid_fold_order import plan
+                    report['parts'][name]['bend_records']=plan(report['parts'][name]['bend_records'],outline_spans_xy=[flat.BoundBox.XLength,flat.BoundBox.YLength])
+                    report['parts'][name]['lid_fold_order']='long_first'
                 report['parts'][name]['root_flat_map8']=[combined.A11,combined.A12,combined.A13,combined.A14,combined.A21,combined.A22,combined.A23,combined.A24]
                 report['parts'][name]['thickness_measurement']=thickness_measurement
             else:
