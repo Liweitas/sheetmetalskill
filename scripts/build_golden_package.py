@@ -242,6 +242,8 @@ def pipe_brief(brief, code):
         "customer_image": brief.get('customer_image'),
         "customer_image_note": brief.get('customer_image_note'),
         "ordinary_local_dimensions_review": bool(brief.get('ordinary_local_dimensions_review', False)),
+        "ordinary_side_fixings_review": bool(brief.get('ordinary_side_fixings_review', False)),
+        "local_review_notes": list(brief.get('local_review_notes') or []),
         "show_review_overall_dimensions": bool(brief.get('show_review_overall_dimensions', False)),
         "detailed_lid_review": bool(brief.get('detailed_lid_review', False)),
         "lid_two_circle_review": bool(brief.get('lid_two_circle_review', False)),
