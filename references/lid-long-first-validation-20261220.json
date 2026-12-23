@@ -1,0 +1,486 @@
+{
+  "targeted_tests": {
+    "count": 42,
+    "all_pass": true
+  },
+  "full_suite": {
+    "summary": [
+      "Ran 433 tests in 6.688s",
+      "FAILED (failures=4, errors=1)"
+    ],
+    "baseline_summary": [
+      "Ran 428 tests in 5.140s",
+      "FAILED (failures=4, errors=1)"
+    ],
+    "same_five_preexisting_failures": [
+      "test_prefix_and_zip_roundtrip (test_v282_release.Package.test_prefix_and_zip_roundtrip)",
+      "test_current_order_uses_six_connections (test_side_fixing_spacing.SpacingTests.test_current_order_uses_six_connections)",
+      "test_explicit_90_degree_handle_keeps_wide_row_toward_positive_x (test_u_endplates_handle_table.LidHandleTable.test_explicit_90_degree_handle_keeps_wide_row_toward_positive_x)",
+      "test_skill_md_rule (test_user_rules_t35u.CableHoles.test_skill_md_rule)",
+      "test_u_l_t7u_pdf_readme (test_user_rules_t52u.TemplatesEmitWarning.test_u_l_t7u_pdf_readme)"
+    ]
+  },
+  "actual_synthetic_CAD": {
+    "synthetic_actual_CAD_tests_only": true,
+    "cases": [
+      {
+        "case": "long_x",
+        "L_W_t": [
+          240.0,
+          160.0,
+          1.0
+        ],
+        "STEP_strict": true,
+        "actual_native_unfold": true,
+        "eight_correctly_oriented_slopes": true,
+        "opposite_opening_rejected": true,
+        "operations": [
+          {
+            "flat_line_mm": [
+              [
+                14.763716694115402,
+                14.2068583470577
+              ],
+              [
+                255.0637166941154,
+                14.2068583470577
+              ]
+            ],
+            "flat_segments_mm": [
+              [
+                [
+                  14.763716694115402,
+                  14.2068583470577
+                ],
+                [
+                  255.0637166941154,
+                  14.2068583470577
+                ]
+              ]
+            ],
+            "source_formed_point_mm": [
+              120.0,
+              -1.060660171779821,
+              79.56066017177982
+            ],
+            "source_formed_axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "angle_signed_deg": -90.0,
+            "direction": "DOWN",
+            "radius_on_selected_skin_mm": 1.5,
+            "root_face": 35,
+            "root_skin_normal": [
+              -0.0,
+              0.0,
+              1.0
+            ],
+            "direction_basis": "Native SheetMetal signed angle relative to selected root skin; not machine tooling or sequence approval",
+            "id": "B1",
+            "native_id": "B2",
+            "operation_sequence": 1,
+            "fold_group": "long",
+            "measured_fold_line_length_mm": 240.3,
+            "fold_order_policy": "long_first",
+            "equal_side_lengths": false
+          },
+          {
+            "flat_line_mm": [
+              [
+                255.0637166941154,
+                175.6205750411731
+              ],
+              [
+                14.763716694115425,
+                175.6205750411731
+              ]
+            ],
+            "flat_segments_mm": [
+              [
+                [
+                  255.0637166941154,
+                  175.6205750411731
+                ],
+                [
+                  14.763716694115425,
+                  175.6205750411731
+                ]
+              ]
+            ],
+            "source_formed_point_mm": [
+              120.0,
+              161.06066017177983,
+              79.56066017177982
+            ],
+            "source_formed_axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "angle_signed_deg": -90.0,
+            "direction": "DOWN",
+            "radius_on_selected_skin_mm": 1.5,
+            "root_face": 35,
+            "root_skin_normal": [
+              -0.0,
+              0.0,
+              1.0
+            ],
+            "direction_basis": "Native SheetMetal signed angle relative to selected root skin; not machine tooling or sequence approval",
+            "id": "B2",
+            "native_id": "B3",
+            "operation_sequence": 2,
+            "fold_group": "long",
+            "measured_fold_line_length_mm": 240.29999999999998,
+            "fold_order_policy": "long_first",
+            "equal_side_lengths": false
+          },
+          {
+            "flat_line_mm": [
+              [
+                14.206858347057736,
+                175.6637166941154
+              ],
+              [
+                14.206858347057699,
+                14.163716694115404
+              ]
+            ],
+            "flat_segments_mm": [
+              [
+                [
+                  14.206858347057736,
+                  175.6637166941154
+                ],
+                [
+                  14.206858347057699,
+                  14.163716694115404
+                ]
+              ]
+            ],
+            "source_formed_point_mm": [
+              -1.0606601717798214,
+              80.0,
+              79.56066017177982
+            ],
+            "source_formed_axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "angle_signed_deg": -90.0,
+            "direction": "DOWN",
+            "radius_on_selected_skin_mm": 1.5,
+            "root_face": 35,
+            "root_skin_normal": [
+              -0.0,
+              0.0,
+              1.0
+            ],
+            "direction_basis": "Native SheetMetal signed angle relative to selected root skin; not machine tooling or sequence approval",
+            "id": "B3",
+            "native_id": "B1",
+            "operation_sequence": 3,
+            "fold_group": "short",
+            "measured_fold_line_length_mm": 161.5,
+            "fold_order_policy": "long_first",
+            "equal_side_lengths": false
+          },
+          {
+            "flat_line_mm": [
+              [
+                255.62057504117314,
+                14.163716694115465
+              ],
+              [
+                255.6205750411731,
+                175.66371669411544
+              ]
+            ],
+            "flat_segments_mm": [
+              [
+                [
+                  255.62057504117314,
+                  14.163716694115465
+                ],
+                [
+                  255.6205750411731,
+                  175.66371669411544
+                ]
+              ]
+            ],
+            "source_formed_point_mm": [
+              241.06066017177983,
+              80.0,
+              79.56066017177982
+            ],
+            "source_formed_axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "angle_signed_deg": -90.0,
+            "direction": "DOWN",
+            "radius_on_selected_skin_mm": 1.5,
+            "root_face": 35,
+            "root_skin_normal": [
+              -0.0,
+              0.0,
+              1.0
+            ],
+            "direction_basis": "Native SheetMetal signed angle relative to selected root skin; not machine tooling or sequence approval",
+            "id": "B4",
+            "native_id": "B4",
+            "operation_sequence": 4,
+            "fold_group": "short",
+            "measured_fold_line_length_mm": 161.49999999999997,
+            "fold_order_policy": "long_first",
+            "equal_side_lengths": false
+          }
+        ],
+        "thickness_measurement": {
+          "measured_t_mm": 1.0,
+          "opposite_skin_face": 1,
+          "projected_skin_overlap_fraction": 1.0,
+          "concentric_bend_t_mm": 1.0,
+          "legacy_normal_edge_estimate_mm": 1.0,
+          "legacy_estimator_disagrees": false,
+          "method": "actual opposing planar skin distance corroborated by actual concentric bend radii",
+          "tolerance_mm": 1e-05
+        }
+      },
+      {
+        "case": "long_y",
+        "L_W_t": [
+          160.0,
+          240.0,
+          1.2
+        ],
+        "STEP_strict": true,
+        "actual_native_unfold": true,
+        "eight_correctly_oriented_slopes": true,
+        "opposite_opening_rejected": true,
+        "operations": [
+          {
+            "flat_line_mm": [
+              [
+                14.069690200129541,
+                254.98938040025902
+              ],
+              [
+                14.069690200129488,
+                14.689380400259028
+              ]
+            ],
+            "flat_segments_mm": [
+              [
+                [
+                  14.069690200129541,
+                  254.98938040025902
+                ],
+                [
+                  14.069690200129488,
+                  14.689380400259028
+                ]
+              ]
+            ],
+            "source_formed_point_mm": [
+              -1.2020815280171309,
+              119.99999999999999,
+              79.50208152801713
+            ],
+            "source_formed_axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "angle_signed_deg": -90.0,
+            "direction": "DOWN",
+            "radius_on_selected_skin_mm": 1.7,
+            "root_face": 35,
+            "root_skin_normal": [
+              -0.0,
+              0.0,
+              1.0
+            ],
+            "direction_basis": "Native SheetMetal signed angle relative to selected root skin; not machine tooling or sequence approval",
+            "id": "B1",
+            "native_id": "B1",
+            "operation_sequence": 1,
+            "fold_group": "long",
+            "measured_fold_line_length_mm": 240.29999999999998,
+            "fold_order_policy": "long_first",
+            "equal_side_lengths": false
+          },
+          {
+            "flat_line_mm": [
+              [
+                175.60907060038855,
+                14.689380400259012
+              ],
+              [
+                175.6090706003885,
+                254.98938040025902
+              ]
+            ],
+            "flat_segments_mm": [
+              [
+                [
+                  175.60907060038855,
+                  14.689380400259012
+                ],
+                [
+                  175.6090706003885,
+                  254.98938040025902
+                ]
+              ]
+            ],
+            "source_formed_point_mm": [
+              161.20208152801712,
+              119.99999999999999,
+              79.50208152801713
+            ],
+            "source_formed_axis": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "angle_signed_deg": -90.0,
+            "direction": "DOWN",
+            "radius_on_selected_skin_mm": 1.7,
+            "root_face": 35,
+            "root_skin_normal": [
+              -0.0,
+              0.0,
+              1.0
+            ],
+            "direction_basis": "Native SheetMetal signed angle relative to selected root skin; not machine tooling or sequence approval",
+            "id": "B2",
+            "native_id": "B4",
+            "operation_sequence": 2,
+            "fold_group": "long",
+            "measured_fold_line_length_mm": 240.3,
+            "fold_order_policy": "long_first",
+            "equal_side_lengths": false
+          },
+          {
+            "flat_line_mm": [
+              [
+                13.989380400258995,
+                14.06969020012952
+              ],
+              [
+                175.68938040025904,
+                14.06969020012952
+              ]
+            ],
+            "flat_segments_mm": [
+              [
+                [
+                  13.989380400258995,
+                  14.06969020012952
+                ],
+                [
+                  175.68938040025904,
+                  14.06969020012952
+                ]
+              ]
+            ],
+            "source_formed_point_mm": [
+              79.99999999999999,
+              -1.2020815280171304,
+              79.50208152801713
+            ],
+            "source_formed_axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "angle_signed_deg": -90.0,
+            "direction": "DOWN",
+            "radius_on_selected_skin_mm": 1.7,
+            "root_face": 35,
+            "root_skin_normal": [
+              -0.0,
+              0.0,
+              1.0
+            ],
+            "direction_basis": "Native SheetMetal signed angle relative to selected root skin; not machine tooling or sequence approval",
+            "id": "B3",
+            "native_id": "B3",
+            "operation_sequence": 3,
+            "fold_group": "short",
+            "measured_fold_line_length_mm": 161.70000000000005,
+            "fold_order_policy": "long_first",
+            "equal_side_lengths": false
+          },
+          {
+            "flat_line_mm": [
+              [
+                175.68938040025898,
+                255.60907060038852
+              ],
+              [
+                13.989380400259009,
+                255.60907060038852
+              ]
+            ],
+            "flat_segments_mm": [
+              [
+                [
+                  175.68938040025898,
+                  255.60907060038852
+                ],
+                [
+                  13.989380400259009,
+                  255.60907060038852
+                ]
+              ]
+            ],
+            "source_formed_point_mm": [
+              79.99999999999999,
+              241.20208152801712,
+              79.50208152801713
+            ],
+            "source_formed_axis": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "angle_signed_deg": -90.0,
+            "direction": "DOWN",
+            "radius_on_selected_skin_mm": 1.7,
+            "root_face": 35,
+            "root_skin_normal": [
+              -0.0,
+              0.0,
+              1.0
+            ],
+            "direction_basis": "Native SheetMetal signed angle relative to selected root skin; not machine tooling or sequence approval",
+            "id": "B4",
+            "native_id": "B2",
+            "operation_sequence": 4,
+            "fold_group": "short",
+            "measured_fold_line_length_mm": 161.7,
+            "fold_order_policy": "long_first",
+            "equal_side_lengths": false
+          }
+        ],
+        "thickness_measurement": {
+          "measured_t_mm": 1.2000000000000028,
+          "opposite_skin_face": 1,
+          "projected_skin_overlap_fraction": 1.0,
+          "concentric_bend_t_mm": 1.2,
+          "legacy_normal_edge_estimate_mm": 1.2,
+          "legacy_estimator_disagrees": false,
+          "method": "actual opposing planar skin distance corroborated by actual concentric bend radii",
+          "tolerance_mm": 1e-05
+        }
+      }
+    ],
+    "production_release": false
+  },
+  "production_release": false
+}

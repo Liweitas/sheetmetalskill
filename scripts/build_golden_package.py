@@ -8,6 +8,7 @@ import csv, hashlib, json, math, os, shutil, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path: sys.path.insert(0,str(HERE))
 SK = HERE.parent
 PIPE = SK / "pipelines" / "u_endplates"
 GOLD = SK / "assets" / "bend-pdf-golden-001-visual" / "engine_u_endplates.py"
@@ -42,10 +43,16 @@ def pipe_brief(brief, code):
         fail("dimensions and thickness must be finite positive numbers")
     if str(brief.get('material', '201')) != '201':
         fail('this adapter supports 201 stainless only')
-    basis = brief.get('dim_basis', 'finished_outer')
-    if basis not in ('finished_outer', 'body_outer'):
-        fail('dim_basis must be finished_outer or body_outer')
-    ri, g = float(brief.get('Ri', .8)), float(brief.get('g', .5))
+    basis = brief.get('dim_basis', 'body_outer')
+    if basis != 'body_outer':
+        fail('长宽永远为不含盖子的箱体外尺寸；dim_basis必须为body_outer，历史含盖稿需重建')
+    ri, g = float(brief.get('Ri', .8)), 0.5
+    try:
+        supplied_g = float(brief.get('g', g))
+    except (TypeError, ValueError):
+        fail('盖体单边余量固定0.5mm；g不可覆盖')
+    if supplied_g != g:
+        fail('盖体单边余量固定0.5mm；g不可覆盖，盖外尺寸按实际板厚加两侧板厚和余量计算')
     if not all(math.isfinite(v) and v >= 0 for v in (ri, g)) or ri == 0:
         fail('Ri must be positive and g nonnegative')
     structure = brief.get('structure') or ('u_endplates' if max(L, W) >= H else 'u_l_t7u')
@@ -61,14 +68,21 @@ def pipe_brief(brief, code):
     k = float(brief.get('K', ((2*(ri+t)-bd)/(math.pi/2)-ri)/t))
     if not math.isfinite(k) or not 0 <= k <= 1:
         fail('K must be between 0 and 1')
+    from plan_lid_fixings import plan_side_fixings
+    try:
+        auto_fixings=plan_side_fixings(L,W,overhang=offset,edge_inset=brief.get('fixing_edge_inset',12.0),max_pitch=brief.get('fixing_max_pitch',150.0))
+    except ValueError as ex:
+        fail(str(ex))
     fixings = {}
-    for key, limit, default in (("long_x", L, [20, L / 2, L - 20]),
-                                ("short_y", W, [20, W / 2, W - 20])):
+    for key, limit, default in (("long_x", L, auto_fixings["long_x"]),
+                                ("short_y", W, auto_fixings["short_y"])):
         values = brief.get(key, default)
         if (not isinstance(values, list) or
                 any(type(v) not in (int, float) or not math.isfinite(v) or not 0 < v < limit for v in values) or
                 len(set(values)) != len(values)):
             fail(key + " must contain unique coordinates inside the body")
+        if any(b-a>auto_fixings["max_pitch_rule_mm"]+1e-9 for a,b in zip(sorted(values),sorted(values)[1:])):
+            fail(key+" screw spacing exceeds selected maximum; replan side connections")
         fixings[key] = values
     quantity = brief.get("quantity", 1)
     if type(quantity) is not int or quantity < 1:
@@ -76,7 +90,7 @@ def pipe_brief(brief, code):
     handles = brief.get("handles") or {}
     if handles:
         if (not isinstance(handles, dict) or
-                set(handles) - {"profile", "cx", "cy"} or
+                set(handles) - {"profile", "cx", "cy", "cys", "rotations"} or
                 handles.get("profile") != "handle-85-62-30-v1"):
             fail("handles needs the supported handle-85-62-30-v1 lid profile")
         handles = dict(handles)
@@ -94,6 +108,17 @@ def pipe_brief(brief, code):
                 type(cy) not in (int, float) or not math.isfinite(cy) or
                 not 45.8 < cy < W - 45.8):
             fail("handle mounting holes must fit inside the lid")
+    if handles.get('cys') is not None:
+        cys=handles['cys']
+        if (brief.get('review_adapter')!='mixed_end_ports_review' or
+                not isinstance(cys,list) or len(cys)!=len(handles['cx']) or
+                any(type(y) not in (int,float) or not math.isfinite(y) or not 45.8<y<W-45.8 for y in cys)):
+            fail('independent handle Y centers require mixed_end_ports_review and one valid cys value per handle')
+        if basis=='finished_outer': handles['cys']=[y-offset for y in cys]
+    if handles.get('rotations') is not None:
+        rotations=handles['rotations']
+        if not isinstance(rotations,list) or len(rotations)!=len(handles['cx']) or any(type(r) not in (int,float) or r not in (0,90,180,270) for r in rotations):
+            fail('handle rotations must be 0/90/180/270, one per center')
     panels = [h for h in brief.get('holes', []) if h.get('part_id') != 'LID']
     rects = brief.get('rect_cutouts') or []
     if (panels or rects) and basis != 'body_outer':
@@ -124,20 +149,51 @@ def pipe_brief(brief, code):
         if type(d) not in (int, float) or not math.isfinite(d) or d <= 0:
             fail('panel diameter must be finite and positive')
         panel_bounds(h, h.get('point'), [d/2, d/2])
-    for part in {h['part_id'] for h in panels if h.get('purpose') == 'handle'}:
-        group = [h for h in panels if h['part_id']==part and h.get('purpose')=='handle']
-        pts = sorted((h['point'][2], h['point'][1]) for h in group)
-        if (part not in ('END_L', 'END_R') or len(pts)!=4 or
+    lid_rectangles = brief.get('lid_rectangles') or []
+    rectangle_ids = set()
+    for opening in lid_rectangles:
+        size, center = opening.get('size'), opening.get('center')
+        radius = opening.get('corner_radius', 0)
+        if (not isinstance(size, list) or len(size) != 2 or
+                any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0 for v in size) or
+                not isinstance(center, list) or len(center) != 2 or
+                any(type(v) not in (int, float) or not math.isfinite(v) for v in center) or
+                type(radius) not in (int, float) or not math.isfinite(radius) or
+                not 0 <= radius < min(size)/2):
+            fail('lid_rectangles need center:[x,y], size:[width,height], and valid corner_radius')
+        if not isinstance(opening.get('id'), str) or not opening['id'] or opening['id'] in rectangle_ids:
+            fail('lid rectangle IDs must be present and unique')
+        rectangle_ids.add(opening['id'])
+        cx, cy = center
+        hx, hy = size[0]/2, size[1]/2
+        if min(cx+offset-hx, L+offset-cx-hx,
+               cy+offset-hy, W+offset-cy-hy) < ri+t:
+            fail('lid rectangular opening crosses the lid bend zone')
+    centers=brief.get('panel_handle_centers') or {}
+    if (not isinstance(centers,dict) or any(part not in ('END_L','END_R') or
+            not isinstance(center,list) or len(center)!=2 or
+            any(type(v) not in (int,float) or not math.isfinite(v) for v in center)
+            for part,center in centers.items())):
+        fail('panel_handle_centers must map END_L/END_R to finite [globalY,Z] centers')
+    declared_parts={h['part_id'] for h in panels if h.get('purpose') == 'handle'}
+    if set(centers)-declared_parts: fail('declared panel handle center has no handle hole group')
+    for part in declared_parts:
+        group=[h for h in panels if h['part_id']==part and h.get('purpose')=='handle']
+        pts=sorted((h['point'][2],h['point'][1]) for h in group)
+        cy,cz=centers.get(part,[W/2,(H-t-brief.get('q',.2))/2])
+        if (part not in ('END_L','END_R') or len(pts)!=4 or
                 any(abs(h['diameter']-6.6)>1e-6 for h in group) or
                 abs(pts[0][0]-pts[1][0])>1e-6 or abs(pts[2][0]-pts[3][0])>1e-6 or
-                any(abs(p-w)>1e-6 for p,w in zip(sorted((pts[1][1]-pts[0][1], pts[3][1]-pts[2][1])), (62,85))) or
+                any(abs(p-w)>1e-6 for p,w in zip(sorted((pts[1][1]-pts[0][1],pts[3][1]-pts[2][1])),(62,85))) or
                 abs(pts[2][0]-pts[0][0]-30)>1e-6 or
-                any(abs((a+b)/2-W/2)>1e-6 for a,b in ((pts[0][1],pts[1][1]),(pts[2][1],pts[3][1]))) or
-                abs(sum(p[0] for p in pts)/4-(H-t-brief.get('q', .2))/2)>1e-6):
-            fail('panel handle must be centered 85/62/30, wide row up or down, 4x6.6')
+                any(abs((a+b)/2-cy)>1e-6 for a,b in ((pts[0][1],pts[1][1]),(pts[2][1],pts[3][1]))) or
+                abs(sum(p[0] for p in pts)/4-cz)>1e-6):
+            fail('panel handle must match its declared center and 85/62/30,4x6.6 pattern')
+        if brief.get('panel_handle_wide_down') and abs(pts[1][1]-pts[0][1]-85)>1e-6:
+            fail('declared wide-down handle has the narrow row below')
     for h in rects:
-        if h.get('part_id') != 'U':
-            fail('rectangular openings currently require the U front face')
+        if h.get('part_id') not in ('U','END_L','END_R'):
+            fail('rectangular openings require a supported U or external endplate face')
         size, radius = h.get('size_xy'), h.get('corner_radius', 0)
         if (not isinstance(size, list) or len(size) != 2 or
                 any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0 for v in size) or
@@ -175,13 +231,21 @@ def pipe_brief(brief, code):
                for x, y, d in circles):
             fail('functional hole crosses the lid bend zone')
         holes.append(item)
-    if not holes and not panels and not rects and not handles:
+    if not holes and not panels and not rects and not lid_rectangles and not handles:
         fail("brief needs at least one functional hole")
     if structure == 'u_l_t7u' and any(h['part_id'] != 'U' or h.get('axis') not in ([1, 0, 0], [-1, 0, 0]) for h in panels + rects):
         fail('U+L panel features currently support the two X-normal U walls only')
     return {
         "customer_requirement_text": original,
         "customer_requirement_updates": updates,
+        "order_id": str(brief.get('order_id', '')),
+        "customer_image": brief.get('customer_image'),
+        "customer_image_note": brief.get('customer_image_note'),
+        "ordinary_local_dimensions_review": bool(brief.get('ordinary_local_dimensions_review', False)),
+        "show_review_overall_dimensions": bool(brief.get('show_review_overall_dimensions', False)),
+        "detailed_lid_review": bool(brief.get('detailed_lid_review', False)),
+        "lid_two_circle_review": bool(brief.get('lid_two_circle_review', False)),
+        "compact_wrap_review": bool(brief.get('compact_wrap_review', False)),
         "structure": structure,
         "release": code,
         "material_cn": "201不锈钢",
@@ -199,12 +263,16 @@ def pipe_brief(brief, code):
         "corner_gap": float(brief.get("corner_gap", 0.2)),
         "corner_gap_source": "candidate",
         **fixings,
+        "fixing_plan": {**auto_fixings, **fixings, "connection_count":2*sum(len(v) for v in fixings.values())},
         "quantity": quantity,
         "confirm": brief.get("confirm") or {},
         "handles": handles,
         "lid_ports": holes,
         "panel_holes": panels,
+        "panel_handle_centers": centers,
+        "mixed_end_ports_review": brief.get("review_adapter")=="mixed_end_ports_review",
         "rect_cutouts": rects,
+        "lid_rectangles": lid_rectangles,
         "production_release": False,
     }
 
@@ -223,8 +291,14 @@ def main(argv):
     ])
     if not code:
         fail("naming file required; refusing to invent a drawing code")
+    order_number = src.get('order_number')
+    if not isinstance(order_number, str) or not order_number or not all(c.isascii() and (c.isalnum() or c in '._-') for c in order_number):
+        fail('order_number must be the real customer order number; do not substitute date, sequence, price, or drawing code')
     if out.exists():
         fail("fresh output dir required")
+    if src.get('lid_required') is False:
+        from build_golden_body_only import execute as body_only_execute
+        return body_only_execute(src,code,out,Path(argv[1]))
     job = pipe_brief(src, code)
     work_root = out.parent / "pipe"
     work_root.mkdir(parents=True)
@@ -266,7 +340,7 @@ def main(argv):
     from fontTools.ttLib import TTFont
     from fontTools.subset import Subsetter, Options
     font = TTFont(FONT, fontNumber=0)
-    text = ''.join(p.read_text(errors='replace') for p in list(gold_dir.glob('*.py'))+[brief_path])
+    text = ''.join(p.read_text(errors='replace') for p in list(gold_dir.glob('*.py'))+[brief_path,work_root/'work/conflicts.json'])
     subset = Subsetter(options=Options())
     subset.populate(text=text+''.join(chr(c) for c in range(32, 127)))
     subset.subset(font)
@@ -281,6 +355,10 @@ def main(argv):
     if len(pdfs) != 1:
         fail('golden pdf missing')
     run('render', 'pdftoppm', '-png', '-r', '90', pdfs[0], work_root / 'page')
+    pdf_dir = stage / 'PDF'
+    pdf_dir.mkdir(exist_ok=True)
+    pdf_final = pdf_dir / pdfs[0].name
+    pdfs[0].replace(pdf_final)
     doc, evidence = stage / 'DOC', stage / 'EVIDENCE'
     doc.mkdir(); evidence.mkdir()
     rep = json.loads((work_root / 'work/report.json').read_text())
@@ -312,6 +390,8 @@ def main(argv):
               '图纸PDF仅由skill金样五文件生成；完整日志及各阶段资源记录见EVIDENCE。\n'
               '实物试折试装未进行，非生产放行。\n')
     (doc / f'{code}_README.txt').write_text(readme)
+    change_log = src.get('change_log') or ['首版确认稿；几何和孔位按来源资料制作。']
+    (doc / f'{code}_CHANGELOG.txt').write_text('\n'.join(change_log) + '\n', encoding='utf-8')
     (doc / f'{code}_CUSTOMER_REQUIREMENT.txt').write_text(job['customer_requirement_text'], encoding='utf-8')
     (doc / f'{code}_PARAMS.json').write_text(json.dumps(job, ensure_ascii=False, indent=2))
     for folder in (work_root / 'work', logs):
@@ -330,9 +410,9 @@ def main(argv):
     for p in work_root.glob('page-*.png'):
         shutil.copy2(p, preview / (code+'_'+p.name))
     run('package', FC, '-B', HERE / 'release_package.py', 'package', stage, code,
-        '--zip', out / f'{code}_CONFIRM_DRAFT.zip', '--dxf-python', FC,
+        '--order-number', order_number, '--zip', out / f'{code}_CONFIRM_DRAFT.zip', '--dxf-python', FC,
         '--pdf-max-pages', '6')
-    print(json.dumps({"ok": True, "pdf": str(pdfs[0]), "drawing_code": code,
+    print(json.dumps({"ok": True, "pdf": str(pdf_final), "drawing_code": code,
                       "pipeline": "bend-pdf-golden-001-visual",
                       "production_release": False}, ensure_ascii=False))
 

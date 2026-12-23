@@ -12,7 +12,13 @@ OUTER_L, OUTER_W, OUTER_H = _J.get('finished_outer_mm', [L + 2*(_J['g']+_J['t'])
 assert _J.get('dim_basis', 'body_outer') == 'body_outer' and _J.get('height_basis', 'total_incl_lid') == 'total_incl_lid'
 t = float(_J['t']); ri = float(_J['Ri']); ro = ri + t; K = float(_J['K'])   # K/R: source in _J['kr_source'] (empirical unless measured)
 KR_SOURCE = _J.get('kr_source', 'empirical')
-g = float(_J['g'])
+g = 0.5
+if float(_J['g']) != g:
+    raise ValueError('盖体单边余量固定0.5mm；g不可覆盖')
+_expected_outer = [L + 2*(t + g), W + 2*(t + g), H]
+if not all(math.isclose(float(actual), expected, rel_tol=0, abs_tol=1e-8)
+           for actual, expected in zip((OUTER_L, OUTER_W, OUTER_H), _expected_outer)):
+    raise ValueError('盖外尺寸必须为箱体外尺寸加两侧实际板厚与0.5mm单边余量；禁止沿用不符尺寸链的盖外包')
 qmin = ri - math.sqrt(ri * ri - (ri - g) ** 2) if ri > g else 0.0
 q = _J['q'] if _J.get('q') is not None else math.ceil((qmin + max(.05, t * .05)) * 10) / 10   # skill q rule
 Hb = H - t - q
@@ -38,17 +44,32 @@ if _HJ:
     HANDLE_CX = [float(x) for x in _HJ['cx']]; HANDLE_CY = W / 2 if _HJ.get('cy') is None else float(_HJ['cy'])
 else:
     D_HDL = HDL_WIDE = HDL_NARROW = HDL_ROWS = 0.0; HANDLE_CX = []; HANDLE_CY = W / 2
+HANDLE_CYS = [float(y) for y in (_HJ.get('cys') or [HANDLE_CY]*len(HANDLE_CX))]
+assert len(HANDLE_CYS)==len(HANDLE_CX)
 HAS_HANDLES = bool(HANDLE_CX)
 HANDLE_MOUNT = "NONE"
 HANDLE_REF = bool(_HJ.get('reference_envelope', False))
 def handle_holes():
     out = []
-    for cx in HANDLE_CX:
-        s = 1 if cx < L / 2 else -1          # wide row toward lid centre X (handles face each other)
-        tag = 'L' if s > 0 else 'R'
-        xw = cx + s * HDL_ROWS / 2; xn = cx - s * HDL_ROWS / 2
-        out += [dict(id=f'H{tag}-W1', handle=tag, row='wide', x=xw, y=HANDLE_CY - HDL_WIDE / 2), dict(id=f'H{tag}-W2', handle=tag, row='wide', x=xw, y=HANDLE_CY + HDL_WIDE / 2),
-                dict(id=f'H{tag}-N1', handle=tag, row='narrow', x=xn, y=HANDLE_CY - HDL_NARROW / 2), dict(id=f'H{tag}-N2', handle=tag, row='narrow', x=xn, y=HANDLE_CY + HDL_NARROW / 2)]
+    for hi,cx in enumerate(HANDLE_CX):
+        rotations = _HJ.get('rotations')
+        # Canonical profile: wide/narrow pitch along local Y; row spacing along local X.
+        # Apply the requested in-plane rotation to every mounting point, not just the row side.
+        angle = int(rotations[hi]) if rotations is not None else (0 if cx < L / 2 else 180)
+        if angle not in (0, 90, 180, 270): raise ValueError(f'unsupported handle rotation: {angle}')
+        tag = 'L' if angle in (0, 90) else 'R'
+        tags=[('L' if int(rr) in (0,90) else 'R') for rr in rotations] if rotations is not None else [('L' if xx<L/2 else 'R') for xx in HANDLE_CX]
+        if tags.count(tag)>1:tag+=str(hi+1)
+        cy=HANDLE_CYS[hi]
+        ca={0:(1,0),90:(0,1),180:(-1,0),270:(0,-1)}[angle]
+        sa={0:(0,1),90:(-1,0),180:(0,-1),270:(1,0)}[angle]
+        points=[]
+        for row,spacing,pitch in (('wide',HDL_ROWS/2,HDL_WIDE),('narrow',-HDL_ROWS/2,HDL_NARROW)):
+            for ix,along in enumerate((-pitch/2,pitch/2),1):
+                x=cx+ca[0]*spacing+sa[0]*along
+                y=cy+ca[1]*spacing+sa[1]*along
+                points.append(dict(id=f'H{tag}-{"W" if row=="wide" else "N"}{ix}',handle=tag,row=row,x=x,y=y,rotation=angle))
+        out += points
     return out
 # reference handle body (envelope only, NOT supplier geometry)
 _E = (_pf.get('reference_envelope_mm') if _HJ else None) or {'base': [50, 105, 3], 'posts': [10, 10, 35], 'bar': [10, 100, 8]}
@@ -72,6 +93,9 @@ for i, c in enumerate(LID_PORTS, 1):
             for sy in (-1, 1):
                 LID_HOLES.append({"id": f"P{i}{sx:+d}{sy:+d}", "d": float(c["d_bolt"]), "x": float(c["x"]) + sx * float(c["pitch"]) / 2, "y": float(c["y"]) + sy * float(c["pitch"]) / 2})
 LID_HOLES += [dict(h, d=D_HDL) for h in handle_holes()]
+for h in (_J.get('top_fixings') or []):
+    if not isinstance(h, dict): raise ValueError('top_fixings must contain verified coordinate records')
+    LID_HOLES.append({'id':'F'+str(h['id']), 'x':h['formed'][0], 'y':h['formed'][1], 'd':h['lid_clearance']})
 JOB = _J
 # PDF/DOC page layout (pdf.py, docs.py narrative) is a hand-laid template validated ONLY for this geometry:
 TEMPLATE_DIMS = dict(L=400.0, W=220.0, H=150.0, t=1.0, ri=0.8, g=0.5, skirt=15.0, handles=2)
