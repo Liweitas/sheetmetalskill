@@ -51,3 +51,12 @@ native03_check要在已配置的CAD Python环境运行；可显式传模块路�
 `corner03.profile`缺省`fold_order="long_first"`，由`long_axis`选择真实较长的方向；`spec`从本件L/W判断。`cad_build`同时改变两组圆弯端部裁剪和直裙跨度，不能仅交换图号。`lid_fold_order.plan`按真实盖板长短跨度确定先折轴，并以实际展开折线生成B1/B2长边、B3/B4短边，并保留原生编号与有符号折向；同一对边长度不一致或不满四刀时阻断这个矩形适配器。近正方盖不能因长边端部退让后有效折线较短而反向排序。正方盖等长时按固定轴序，图中注明等长，不能虚构长短差。
 
 门禁必须用非正方形反例：上一版反向开口即使8斜边、面积/孔数正常，改写JSON/PDF“先长后短”也须被新方向的`check_dxf`和真实原生03复核拒绝。工艺表直接标实际折线长、1—4顺序、角度与方向；刀模、夹持、进退刀和回弹仍须首件核验，不以静态CAD认证机台可达。原孔心、裙高、原型配合间隙与已确认圆弧不因调方向重置。
+
+
+### 2026-12-23 实际金样入口同步
+
+`pipelines/u_endplates/build.py` 的实际盖实体与共享 CAD 构造器保持先长后短：先折的实际长裙退让 t+corner_gap，后折短裙全跨度。原生展开后由 `lid_fold_order.plan` 分配 B1/B2 长边、B3/B4 短边，保留原生 ID。不得只改 PDF 折序。
+
+`selftest_lid_long_first_cad.py --builder golden_pipeline` 对实际 worker 函数做 STEP 回读、原生展开、8斜边方向及反向开口拒绝测试；横长 t1 与纵长 t1.2、corner_gap=0.2 两例通过。此回归不覆盖 corner_gap=0 的历史修边分支，不能据此宣称该分支已验证。
+
+普通四边连接孔订单的 `ordinary_side_fixings_review`、`ordinary_local_dimensions_review` 和基准注记须从 brief 传到实际 PDF JOB，不能丢失开关而退回其它孔型版面。所有检查仍针对实际本单 CAD 与 PDF；五个冻结金样文件不修改。

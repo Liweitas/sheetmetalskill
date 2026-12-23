@@ -50,6 +50,19 @@ class GoldenWrap(unittest.TestCase):
         brief['rect_cutouts'][0]['center'][0]=429
         with self.assertRaises(SystemExit):entry.pipe_brief(brief,'WRONG-FACE')
 
+    def test_side_fixing_layout_flags_survive_entry_without_geometry_changes(self):
+        brief = self.brief()
+        brief.update(ordinary_side_fixings_review=True,
+                     ordinary_local_dimensions_review=True,
+                     local_review_notes=['Explicit source datum; do not move holes'])
+        job = entry.pipe_brief(brief, 'SIDE-LAYOUT')
+        self.assertTrue(job['ordinary_side_fixings_review'])
+        self.assertTrue(job['ordinary_local_dimensions_review'])
+        self.assertEqual(job['local_review_notes'], brief['local_review_notes'])
+        baseline = entry.pipe_brief(self.brief(), 'SIDE-LAYOUT')
+        for key in ('L', 'W', 'H', 'handles', 'lid_ports', 'rect_cutouts'):
+            self.assertEqual(job[key], baseline[key])
+
     def brief(self):
         return {'dimensions': {'length': 202, 'width': 192, 'height': 350},
                 'customer_requirement_text': '长20.5cm宽19.5cm高35cm；盖子上面一个把手。',

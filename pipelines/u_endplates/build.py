@@ -104,7 +104,7 @@ if STRUCTURE == 'u_l_t7u':
 X0,X1,Y0,Y1=-g-t,L+g+t,-g-t,W+g+t       # lid outer
 ZT=H;zb=H-skirt
 # 03 corner scheme (skill references/lid-defaults03.md §03方案定义). Geometry = skill scripts/cad_build.py lid03() (L36-58) replicated
-# with this job's values: long skirts full outer length; short skirts set back t+corner_gap; bend surfaces trimmed so each corner
+# with this job's values: actual long skirts retreat t+corner_gap; short skirts close full-span; bend surfaces trimmed so each corner
 # has 2 sloped edges at the bend root in the flat. corner_gap = CORNER_GAP (user explicit 0, '不要有缝').
 import itertools as _it
 def _reflect(s_,axis):
@@ -124,14 +124,16 @@ def lid03():
         face=Part.Face(surf,wire);face.validate()
         assert face.isValid(),"03 cylindrical trim face invalid"
         return face.makeOffsetShape(-t,1e-7,fill=True)
-    b1=bend(cx,hx,cy);b2=bend(hy-ro,hy-t-cg,cx)
+    x_first=L>=W
+    b1=bend(cx,hx-t-cg if x_first else hx,cy);b2=bend(hy-ro,hy if x_first else hy-t-cg,cx)
     m=F.Matrix();m.A11=0;m.A13=1;m.A31=-1;m.A33=0;b2=b2.transformed(m)
     bends=[b1,_reflect(b1,2),b2,_reflect(b2,0)]
     ov=max(abs(a_.common(b_).Volume) for a_,b_ in _it.combinations(bends,2))
     assert ov<=1e-5,("03 lid bend corners intersect",ov)
     roof=Part.makeBox(2*cx,t,2*cy,V(-cx,Hh-t,-cy))
-    longwall=Part.makeBox(2*hx,straight,t,V(-hx,bottom,hy-t))
-    shortwall=Part.makeBox(t,straight,2*(hy-t-cg),V(hx-t,bottom,-hy+t+cg))
+    xspan=hx-t-cg if x_first else hx;zspan=hy if x_first else hy-t-cg
+    longwall=Part.makeBox(2*xspan,straight,t,V(-xspan,bottom,hy-t))
+    shortwall=Part.makeBox(t,straight,2*zspan,V(hx-t,bottom,-zspan))
     lid=roof.multiFuse(bends+[longwall,_reflect(longwall,2),shortwall,_reflect(shortwall,0)]).removeSplitter()
     tr=F.Matrix();tr.A22=0;tr.A23=-1;tr.A32=1;tr.A33=0;lid=lid.transformed(tr);lid.translate(V(L/2,W/2,0))
     return lid,ov
@@ -311,8 +313,9 @@ for c_,h in zip(co,holes):
     c_['body_layers_mm_near_axis']=lay
 # ---- 03 corner closure after forming (ray probe from the corner bend centre through the R vertex octant) ----
 Ro_=ro;A03=skirt-ro;B03=A03+BA
-rep['corner03']={'scheme':'03','corner_gap':CORNER_GAP,'Ro':ro,'A':A03,'BA90':BA,'B':B03,'short_skirt_retreat':t+CORNER_GAP,
-  'corner_gap_source':CORNER_GAP_SOURCE,'P1':[B03-ro,A03],'P2':[B03,B03],'P3':[A03,B03-(ri-CORNER_GAP)],'bend_pair_overlap_mm3':_bend_ov,'corners':{}}
+from corner03 import profile as corner03_profile
+rep['corner03']={'scheme':'03',**corner03_profile(t,ri,skirt,CORNER_GAP,BA,long_axis='x' if L>=W else 'y'),
+  'BA90':BA,'corner_gap':CORNER_GAP,'corner_gap_source':CORNER_GAP_SOURCE,'bend_pair_overlap_mm3':_bend_ov,'corners':{}}
 # closure probe moved to tools/corner_probe03.py (runs on work/LID.step; BOP line probes on the BSpline lid were too slow here)
 # ---------------- unfold ----------------
 doc=F.newDocument('S201')
@@ -396,6 +399,10 @@ for n in parts:
             bb_=wire.BoundBox;rounded.append([bb_.XMin,bb_.YMin,bb_.XMax,bb_.YMax,arcs[0].Curve.Radius])
     rep['parts'][n]['flat_rounded_rectangles']=rounded
     rep['parts'][n]['dxf_validation']=dxfval
+    if n=='LID':
+        from lid_fold_order import plan as lid_operation_plan
+        recs=lid_operation_plan(recs,outline_spans_xy=[face.BoundBox.XLength,face.BoundBox.YLength])
+        rep['parts'][n]['lid_fold_order']='long_first'
     flats[n]=face
     rep['parts'][n].update(flat_size=[face.BoundBox.XLength,face.BoundBox.YLength],flat_area=face.Area,dxf_native_area_diff=diff,bend_records=recs,thickness=tm,
       dxf_circles=sorted(round(2*x['radius'],4) for x in r if x['type']=='CIRCLE'),
