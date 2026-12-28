@@ -3,8 +3,10 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 from plan_lid_fixings import plan_side_fixings
 class SpacingTests(unittest.TestCase):
- def test_current_order_uses_six_connections(self):
-  p=plan_side_fixings(290,190,overhang=1.5);self.assertEqual(p['long_x'],[10.5,145,279.5]);self.assertEqual(p['short_y'],[]);self.assertEqual(p['connection_count'],6)
+ def test_explicit_200_pitch_uses_six_connections(self):
+  p=plan_side_fixings(290,190,overhang=1.5,max_pitch=200);self.assertEqual(p['long_x'],[10.5,145,279.5]);self.assertEqual(p['short_y'],[]);self.assertEqual(p['connection_count'],6)
+ def test_default_150_pitch_adds_short_wall_connections(self):
+  p=plan_side_fixings(290,190,overhang=1.5);self.assertEqual(p['long_x'],[10.5,145,279.5]);self.assertEqual(p['short_y'],[10.5,95,179.5]);self.assertEqual(p['connection_count'],12);self.assertEqual(p['max_pitch_rule_mm'],150)
  def test_long_box_cannot_remain_three_per_row(self):
   p=plan_side_fixings(850,230,overhang=1.5);self.assertGreater(len(p['long_x']),3);self.assertTrue(p['short_y']);self.assertLessEqual(p['long_row_max_pitch_mm'],200);self.assertLessEqual(p['short_row_max_pitch_mm'],200)
  def test_rotation_and_boundaries(self):
