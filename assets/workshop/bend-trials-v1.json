@@ -1,0 +1,13 @@
+{
+  "schema": "sheetmetal.workshop.bend-trials.v1",
+  "version": 1,
+  "units": "mm",
+  "records": [],
+  "approval_policy": {
+    "minimum_same_setup_samples": 3,
+    "requires_measured_inner_radius": true,
+    "requires_material_batch_and_tools": true,
+    "requires_reviewer_and_evidence": true
+  },
+  "note": "空库：尚无工厂实测值。Ri0.5/K0.4等工程候选不自动成为标定数据。单刀V形折弯，外包A/B量至外表面虚拟尖角；转角=180-实测内角。"
+}

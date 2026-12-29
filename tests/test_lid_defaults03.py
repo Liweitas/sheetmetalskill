@@ -46,7 +46,7 @@ class ConditionalDefaults(unittest.TestCase):
 class Actual03Planar(unittest.TestCase):
  def make_dxf(self,path,s,right_angle=False):
   # Independent rectangular cross blank, four mirrored03 chains; all inputs fictional.
-  A=s['A'];B=s['B'];P=s['P1'];Q=s['P2'];T=s['P3'];L,W=s['flat_size'];lower=[(P[0],0),(L-P[0],0),(L-P[0],A),(L-Q[0],Q[1]),(L-T[0],T[1]),(L,T[1]),(L,W-T[1]),(L-T[0],W-T[1]),(L-Q[0],W-Q[1]),(L-P[0],W-A),(L-P[0],W),(P[0],W),(P[0],W-A),(Q[0],W-Q[1]),(T[0],W-T[1]),(0,W-T[1]),(0,T[1]),(T[0],T[1]),(Q[0],Q[1]),(P[0],A)]
+  A=s['A'];B=s['B'];P=s['P1'];Q=s['P2'];T=s['P3'];L,W=s['flat_size'];lower=[(P[0],0),(L-P[0],0),(L-P[0],P[1]),(L-Q[0],Q[1]),(L-T[0],T[1]),(L,T[1]),(L,W-T[1]),(L-T[0],W-T[1]),(L-Q[0],W-Q[1]),(L-P[0],W-P[1]),(L-P[0],W),(P[0],W),(P[0],W-P[1]),(Q[0],W-Q[1]),(T[0],W-T[1]),(0,W-T[1]),(0,T[1]),(T[0],T[1]),(Q[0],Q[1]),(P[0],P[1])]
   if right_angle:
    #20 nonzero axis-parallel edges, not03 even if a filename/JSON calls it03.
    lower=[(0,0),(2,0),(4,0),(6,0),(8,0),(10,0),(10,2),(10,4),(10,6),(10,8),(10,10),(8,10),(6,10),(4,10),(2,10),(0,10),(0,8),(0,6),(0,4),(0,2)]
@@ -56,7 +56,7 @@ class Actual03Planar(unittest.TestCase):
  def sample(self):
   d=new_demo();val(d['lid'],'corner_gap',.37,'assumed','trial');return spec(d)
  def test_profile_recalculates_t_ri_seam_and_uses_corrected_third_point(self):
-  p=profile(1.4,1.1,11,.27,2.63);self.assertAlmostEqual(p['P3'][1],p['B']-1.1+.27);self.assertNotAlmostEqual(p['P3'][1],p['B']+1.1-1.4-.27);q=profile(1.8,1.3,12,.31,3.1);self.assertNotEqual(p,q)
+  p=profile(1.4,1.1,11,.27,2.63);self.assertAlmostEqual(p['P1'][0],p['B']-1.1+.27);self.assertNotAlmostEqual(p['P1'][0],p['B']+1.1-1.4-.27);q=profile(1.8,1.3,12,.31,3.1);self.assertNotEqual(p,q)
  def test_no_seam_is_invented_for03_spec(self):
   d=new_demo();self.assertRaises(ValueError,spec,d)
  def test_actual_two_slopes_per_corner_accepts_recomputed_outline(self):

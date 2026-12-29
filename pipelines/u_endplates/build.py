@@ -104,7 +104,7 @@ if STRUCTURE == 'u_l_t7u':
 X0,X1,Y0,Y1=-g-t,L+g+t,-g-t,W+g+t       # lid outer
 ZT=H;zb=H-skirt
 # 03 corner scheme (skill references/lid-defaults03.md §03方案定义). Geometry = skill scripts/cad_build.py lid03() (L36-58) replicated
-# with this job's values: long skirts full outer length; short skirts set back t+corner_gap; bend surfaces trimmed so each corner
+# with this job's values: actual long skirts retreat t+corner_gap; short skirts close full-span; bend surfaces trimmed so each corner
 # has 2 sloped edges at the bend root in the flat. corner_gap = CORNER_GAP (user explicit 0, '不要有缝').
 import itertools as _it
 def _reflect(s_,axis):
@@ -124,14 +124,16 @@ def lid03():
         face=Part.Face(surf,wire);face.validate()
         assert face.isValid(),"03 cylindrical trim face invalid"
         return face.makeOffsetShape(-t,1e-7,fill=True)
-    b1=bend(cx,hx,cy);b2=bend(hy-ro,hy-t-cg,cx)
+    x_first=L>=W
+    b1=bend(cx,hx-t-cg if x_first else hx,cy);b2=bend(hy-ro,hy if x_first else hy-t-cg,cx)
     m=F.Matrix();m.A11=0;m.A13=1;m.A31=-1;m.A33=0;b2=b2.transformed(m)
     bends=[b1,_reflect(b1,2),b2,_reflect(b2,0)]
     ov=max(abs(a_.common(b_).Volume) for a_,b_ in _it.combinations(bends,2))
     assert ov<=1e-5,("03 lid bend corners intersect",ov)
     roof=Part.makeBox(2*cx,t,2*cy,V(-cx,Hh-t,-cy))
-    longwall=Part.makeBox(2*hx,straight,t,V(-hx,bottom,hy-t))
-    shortwall=Part.makeBox(t,straight,2*(hy-t-cg),V(hx-t,bottom,-hy+t+cg))
+    xspan=hx-t-cg if x_first else hx;zspan=hy if x_first else hy-t-cg
+    longwall=Part.makeBox(2*xspan,straight,t,V(-xspan,bottom,hy-t))
+    shortwall=Part.makeBox(t,straight,2*zspan,V(hx-t,bottom,-zspan))
     lid=roof.multiFuse(bends+[longwall,_reflect(longwall,2),shortwall,_reflect(shortwall,0)]).removeSplitter()
     tr=F.Matrix();tr.A22=0;tr.A23=-1;tr.A32=1;tr.A33=0;lid=lid.transformed(tr);lid.translate(V(L/2,W/2,0))
     return lid,ov
@@ -153,6 +155,9 @@ for c in _LID_IN:
             for sx in (-1,1):
                 LID=LID.cut(cyl(small,[px+sx*pitch/2,py+sy*pitch/2,ZT-t/2],[0,0,1],ln=t+4))
     LID_PORT_REC.append({'x':px,'y':py,'d':big,'d_bolt':small,'pitch':pitch,'bolts':4 if small and pitch else 0})
+# Explicit lid cutouts use the same actual rounded-rectangle cutter as panel openings.
+for opening in JOB.get('lid_rectangles') or []:
+    LID=LID.cut(rounded_rect_prism([*opening['center'],ZT-t/2],opening['size'],opening.get('corner_radius',0),[0,0,1],length=2*t+4))
 LID=LID.removeSplitter()
 # reference handle bodies (envelope only, marked REFERENCE; not sheet metal, not supplier geometry)
 def handle_ref(cx):
@@ -204,17 +209,28 @@ for h in HH:
         elif q_[0]==0:q_[0]=X0
         else:q_[0]=X1
         return q_
-    dsk=min((math.dist([x,y,ZT],skpt(pt))-r-D_LID/2,i) for pt,i in sk)
+    dsk=min(((math.dist([x,y,ZT],skpt(pt))-r-D_LID/2,i) for pt,i in sk), default=(None,None))
     hc.append({**h,'d':D_HDL,'axis_line_lid_material_mm':LID.common(ln).Length,'open_at_r':open_,'material_at_r_plus_min':mat,
       'edge_to_lid_outer':edge_to_lid_outer,'edge_to_bend_tangent':edge_to_bend_tangent,'edge_to_nearest_skirt_hole_3d':dsk[0],'nearest_skirt_hole':dsk[1]})
 pp=[(a,b) for a,b in itertools.combinations(HH,2)]
 rep['handle_holes']=hc
 rep['handle_pattern_check']={}
 for tag in sorted({h['handle'] for h in HH}):   # v2.8.2: no handles -> empty
-    hs={h['id'][3:]:h for h in HH if h['handle']==tag}
-    rep['handle_pattern_check'][tag]={'wide_pitch':abs(hs['W2']['y']-hs['W1']['y']),'narrow_pitch':abs(hs['N2']['y']-hs['N1']['y']),'row_spacing':abs(hs['W1']['x']-hs['N1']['x']),
-       'wide_row_x':hs['W1']['x'],'narrow_row_x':hs['N1']['x'],'wide_row_toward_centre':abs(hs['W1']['x']-L/2)<abs(hs['N1']['x']-L/2)}
-rep['handle_mirror_ok']=len(HANDLE_CX)!=2 or all(any(abs(a['x']+b['x']-L)<1e-9 and abs(a['y']-b['y'])<1e-9 for b in HH if b['handle']=='R') for a in HH if a['handle']=='L')
+    hs={h['id'].split('-',1)[1]:h for h in HH if h['handle']==tag}
+    mid=lambda a,b:((a['x']+b['x'])/2,(a['y']+b['y'])/2)
+    dist=lambda a,b:math.hypot(a['x']-b['x'],a['y']-b['y'])
+    wm=mid(hs['W1'],hs['W2']);nm=mid(hs['N1'],hs['N2'])
+    wd=(hs['W2']['x']-hs['W1']['x'],hs['W2']['y']-hs['W1']['y'])
+    wide_axis='X' if abs(wd[0])>abs(wd[1]) else 'Y'
+    rects=JOB.get('lid_rectangles') or []
+    rlong='X' if rects and max(rects[0]['size'])==rects[0]['size'][0] else ('Y' if rects else None)
+    rect_parallel=(wide_axis==rlong) if rlong else None
+    # The inward-facing row rule applies to paired handles with a defined inward X direction.
+    toward=(abs(wm[0]-L/2)<abs(nm[0]-L/2)) if wide_axis=='Y' else None
+    rep['handle_pattern_check'][tag]={'wide_pitch':dist(hs['W1'],hs['W2']),'narrow_pitch':dist(hs['N1'],hs['N2']),'row_spacing':math.hypot(wm[0]-nm[0],wm[1]-nm[1]),
+       'wide_axis':wide_axis,'rotation_deg':hs['W1'].get('rotation',0),'wide_row_midpoint':wm,'narrow_row_midpoint':nm,
+       'wide_row_toward_centre':toward,'lid_rect_long_axis':rlong,'wide_axis_parallel_to_lid_rect_long_axis':rect_parallel}
+rep['handle_mirror_ok']=len(HANDLE_CX)!=2 or all(any(a['handle']!=b['handle'] and abs(a['x']+b['x']-L)<1e-9 and abs(a['y']-b['y'])<1e-9 for b in HH) for a in HH)
 rep['handle_min_hole_edge_spacing']=min((math.dist([a['x'],a['y']],[b['x'],b['y']])-D_HDL for a,b in pp),default=None)
 # rivet tail / rivet-nut envelope under lid top: Ø12 x 12 below lid inner face (generic envelope, model 待确认)
 tails=Part.makeCompound([Part.makeCylinder(6,12,V(h['x'],h['y'],ZT-t-12)) for h in HH])
@@ -297,8 +313,9 @@ for c_,h in zip(co,holes):
     c_['body_layers_mm_near_axis']=lay
 # ---- 03 corner closure after forming (ray probe from the corner bend centre through the R vertex octant) ----
 Ro_=ro;A03=skirt-ro;B03=A03+BA
-rep['corner03']={'scheme':'03','corner_gap':CORNER_GAP,'Ro':ro,'A':A03,'BA90':BA,'B':B03,'short_skirt_retreat':t+CORNER_GAP,
-  'corner_gap_source':CORNER_GAP_SOURCE,'P1':[B03-ro,A03],'P2':[B03,B03],'P3':[A03,B03-(ri-CORNER_GAP)],'bend_pair_overlap_mm3':_bend_ov,'corners':{}}
+from corner03 import profile as corner03_profile
+rep['corner03']={'scheme':'03',**corner03_profile(t,ri,skirt,CORNER_GAP,BA,long_axis='x' if L>=W else 'y'),
+  'BA90':BA,'corner_gap':CORNER_GAP,'corner_gap_source':CORNER_GAP_SOURCE,'bend_pair_overlap_mm3':_bend_ov,'corners':{}}
 # closure probe moved to tools/corner_probe03.py (runs on work/LID.step; BOP line probes on the BSpline lid were too slow here)
 # ---------------- unfold ----------------
 doc=F.newDocument('S201')
@@ -373,7 +390,19 @@ for n in parts:
         finally:DT.intersections=_orig
         dxfval='skill validate_planar with tangent points merged at 1e-6 (first try: %s)'%ex
     rep['parts'][n]['flat_rectangles']=[[w.BoundBox.XMin,w.BoundBox.YMin,w.BoundBox.XMax,w.BoundBox.YMax] for w in face.Wires if not w.isSame(face.OuterWire) and len(w.Edges)==4 and all(isinstance(e.Curve,Part.Line) for e in w.Edges)]
+    rounded=[]
+    for wire in face.Wires:
+        if wire.isSame(face.OuterWire) or len(wire.Edges)!=8:continue
+        arcs=[e for e in wire.Edges if isinstance(e.Curve,Part.Circle)]
+        lines_=[e for e in wire.Edges if isinstance(e.Curve,Part.Line)]
+        if len(arcs)==4 and len(lines_)==4 and max(e.Curve.Radius for e in arcs)-min(e.Curve.Radius for e in arcs)<1e-5:
+            bb_=wire.BoundBox;rounded.append([bb_.XMin,bb_.YMin,bb_.XMax,bb_.YMax,arcs[0].Curve.Radius])
+    rep['parts'][n]['flat_rounded_rectangles']=rounded
     rep['parts'][n]['dxf_validation']=dxfval
+    if n=='LID':
+        from lid_fold_order import plan as lid_operation_plan
+        recs=lid_operation_plan(recs,outline_spans_xy=[face.BoundBox.XLength,face.BoundBox.YLength])
+        rep['parts'][n]['lid_fold_order']='long_first'
     flats[n]=face
     rep['parts'][n].update(flat_size=[face.BoundBox.XLength,face.BoundBox.YLength],flat_area=face.Area,dxf_native_area_diff=diff,bend_records=recs,thickness=tm,
       dxf_circles=sorted(round(2*x['radius'],4) for x in r if x['type']=='CIRCLE'),
@@ -383,7 +412,7 @@ F.closeDocument(doc.Name)
 proj={}
 for name,shape in {**parts,'ASSEMBLY':asm}.items():
     proj[name]={}
-    for label,dvec in (('front',V(0,-1,0)),('right',V(1,0,0)),('top',V(0,0,1))):
+    for label,dvec in (('front',V(0,-1,0)),('right',V(1,0,0)),('left',V(-1,0,0)),('top',V(0,0,1))):
         g_=TechDraw.projectEx(shape,dvec);pol=[];hid=[]
         for k,item in enumerate(g_[:10]):
             for e in item.Edges:
